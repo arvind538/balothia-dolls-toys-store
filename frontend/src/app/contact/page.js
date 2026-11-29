@@ -1,4 +1,3 @@
-
 'use client';
 
 import Link from 'next/link';
@@ -55,16 +54,16 @@ const EMPTY = {
 };
 
 const inputClasses = `
-    w-full min-w-0 rounded-xl border border-slate-200
-    bg-white px-4 py-3 text-sm font-medium text-slate-800
+    w-full min-w-0 rounded-xl border border-stone-200/90
+    bg-[#FFFDF9] px-4 py-3 text-sm font-medium text-slate-800
     placeholder:text-slate-400
     outline-none transition-all duration-200
-    hover:border-slate-300
-    focus:border-[#0b2a5b] focus:ring-4 focus:ring-[#0b2a5b]/[0.07]
-    disabled:cursor-not-allowed disabled:bg-slate-100
+    hover:border-amber-800/35 hover:bg-white
+    focus:border-[#0b2a5b] focus:bg-white focus:ring-4 focus:ring-[#0b2a5b]/[0.08]
+    disabled:cursor-not-allowed disabled:bg-stone-100
 `;
 
-const errorClasses = '!border-red-400 focus:!border-red-500 focus:!ring-red-100';
+const errorClasses = '!border-red-400 bg-red-50/30 focus:!border-red-500 focus:!ring-red-100';
 
 /* ---------------------------------------------
    FORM VALIDATION
@@ -116,7 +115,7 @@ function FormField({
         <div className={`min-w-0 ${className}`}>
             <label
                 htmlFor={props.id}
-                className="mb-2 block text-sm font-bold text-slate-700"
+                className="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-700"
             >
                 {label}
             </label>
@@ -130,7 +129,7 @@ function FormField({
                 )}
 
                 {prefix && (
-                    <span className="absolute left-3.5 z-10 border-r border-slate-200 pr-3 text-sm font-bold text-slate-600">
+                    <span className="pointer-events-none absolute left-3.5 z-10 border-r border-stone-200 pr-2.5 text-xs font-extrabold text-slate-700">
                         {prefix}
                     </span>
                 )}
@@ -142,7 +141,7 @@ function FormField({
                     className={`
                         ${inputClasses}
                         ${Icon ? 'pl-10' : ''}
-                        ${prefix ? 'pl-[4.2rem]' : ''}
+                        ${prefix ? 'pl-[3.85rem]' : ''}
                         ${error ? errorClasses : ''}
                     `}
                 />
@@ -151,7 +150,7 @@ function FormField({
             {error && (
                 <p
                     id={`${props.id}-error`}
-                    className="mt-1.5 text-xs font-medium text-red-600"
+                    className="mt-1.5 text-xs font-semibold text-red-600"
                     role="alert"
                 >
                     {error}
@@ -176,10 +175,6 @@ export default function ContactPage() {
 
     const errors = validateForm(f);
 
-    /* -----------------------------------------
-       AUTO FILL SIGNED-IN USER
-    ----------------------------------------- */
-
     useEffect(() => {
         if (!user) return;
 
@@ -190,10 +185,6 @@ export default function ContactPage() {
             phone: prev.phone || user.phone || '',
         }));
     }, [user]);
-
-    /* -----------------------------------------
-       HANDLE INPUT CHANGE
-    ----------------------------------------- */
 
     const handleChange = (name, value) => {
         setF((prev) => ({
@@ -216,10 +207,6 @@ export default function ContactPage() {
         handleBlur('topic');
     };
 
-    /* -----------------------------------------
-       SUBMIT CONTACT FORM
-    ----------------------------------------- */
-
     const submit = async (e) => {
         e.preventDefault();
 
@@ -235,9 +222,7 @@ export default function ContactPage() {
 
         if (Object.keys(validationErrors).length > 0) {
             const firstError = Object.keys(validationErrors)[0];
-
             document.getElementById(`contact-${firstError}`)?.focus();
-
             return;
         }
 
@@ -271,10 +256,6 @@ export default function ContactPage() {
         }
     };
 
-    /* -----------------------------------------
-       RESET FORM
-    ----------------------------------------- */
-
     const resetForm = () => {
         setF({
             ...EMPTY,
@@ -288,38 +269,34 @@ export default function ContactPage() {
         setSent(false);
     };
 
-    /* -----------------------------------------
-       CONTACT INFORMATION
-    ----------------------------------------- */
-
     const info = [
         {
             icon: Mail,
             label: 'Email Support',
             value: SITE.email,
             href: SITE.email ? `mailto:${SITE.email}` : null,
-            hint: 'Get assistance through email',
+            hint: 'Dedicated inbox for order & product queries',
         },
         {
             icon: Phone,
             label: 'Call / Helpline',
             value: SITE.phone,
             href: SITE.phoneHref || null,
-            hint: 'Speak directly with our team',
+            hint: 'Direct assistance from our care desk',
         },
         {
             icon: MapPin,
-            label: 'Store & Office',
+            label: 'Studio & Office',
             value: SITE.address,
             href: null,
-            hint: 'Our business location',
+            hint: 'Registered business address',
         },
         {
             icon: Clock,
             label: 'Business Hours',
             value: SITE.hours,
             href: null,
-            hint: 'Our customer support timings',
+            hint: 'Active support window',
         },
     ];
 
@@ -337,48 +314,44 @@ export default function ContactPage() {
 
     if (sent) {
         return (
-            <main className="min-h-screen bg-slate-50 px-4 py-12 sm:py-20">
+            <main className="min-h-screen bg-[#FAF7F2] px-4 py-12 sm:py-20">
                 <div className="mx-auto flex min-h-[65vh] max-w-2xl items-center justify-center">
-
-                    <div className="w-full rounded-3xl border border-slate-200 bg-white px-5 py-12 text-center shadow-xl shadow-slate-200/50 sm:px-12">
-
-                        <div className="mx-auto grid h-24 w-24 place-items-center rounded-full bg-emerald-50 ring-8 ring-emerald-50/60">
+                    <div className="w-full rounded-3xl border border-amber-900/10 bg-white px-6 py-12 text-center shadow-[0_24px_60px_-15px_rgba(11,42,91,0.12)] sm:px-12">
+                        <div className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-emerald-50 ring-8 ring-emerald-50/70">
                             <CheckCircle2
-                                size={48}
+                                size={42}
                                 className="text-emerald-600"
-                                strokeWidth={1.8}
+                                strokeWidth={1.9}
                             />
                         </div>
 
-                        <span className="mt-8 inline-flex rounded-full bg-emerald-50 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-emerald-700">
-                            Message Submitted Successfully
+                        <span className="mt-7 inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-4 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-amber-900">
+                            Inquiry Received
                         </span>
 
-                        <h1 className="mt-5 text-2xl font-extrabold tracking-tight text-[#0b2a5b] sm:text-3xl">
-                            Thank you for contacting us!
+                        <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-[#0b2a5b] sm:text-3xl">
+                            Thank you for reaching out to {SITE.name || 'Balothia'}
                         </h1>
 
-                        <p className="mx-auto mt-3 max-w-md text-sm leading-7 text-slate-500 sm:text-base">
-                            Your message has been successfully submitted.
-                            Our customer support team will get back to you
+                        <p className="mx-auto mt-3 max-w-md text-sm leading-7 text-slate-600 sm:text-base">
+                            Your message has been logged with our support team. We will respond
                             {SITE.responseTime ? ` ${SITE.responseTime}` : ' as soon as possible'}.
                         </p>
 
-                        <div className="mt-6 rounded-2xl border border-slate-100 bg-slate-50 p-4 text-left">
-                            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                                Response will be sent to
+                        <div className="mt-6 rounded-2xl border border-stone-200/80 bg-[#FAF7F2] p-4 text-left">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                                Confirmation & Reply Address
                             </p>
-                            <p className="mt-1 break-all text-sm font-bold text-slate-800">
+                            <p className="mt-1 break-all text-sm font-extrabold text-[#0b2a5b]">
                                 {f.email}
                             </p>
                         </div>
 
                         <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-
                             {user && (
                                 <Link
                                     href="/support"
-                                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0b2a5b] px-6 py-3.5 text-sm font-bold text-white transition hover:bg-[#082046]"
+                                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0b2a5b] px-6 py-3.5 text-sm font-bold text-white shadow-md shadow-[#0b2a5b]/15 transition hover:bg-[#082046]"
                                 >
                                     <MessageSquareText size={17} />
                                     View My Messages
@@ -388,7 +361,7 @@ export default function ContactPage() {
                             <button
                                 type="button"
                                 onClick={resetForm}
-                                className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-6 py-3.5 text-sm font-bold text-slate-700 transition hover:border-[#0b2a5b] hover:text-[#0b2a5b]"
+                                className="inline-flex items-center justify-center gap-2 rounded-xl border border-stone-300 bg-white px-6 py-3.5 text-sm font-bold text-slate-700 transition hover:border-[#0b2a5b] hover:bg-[#FAF7F2] hover:text-[#0b2a5b]"
                             >
                                 <RotateCcw size={16} />
                                 Send Another Message
@@ -405,134 +378,127 @@ export default function ContactPage() {
     ----------------------------------------- */
 
     return (
-        <main className="min-h-screen overflow-hidden bg-gradient-to-b from-slate-50 via-white to-slate-50">
+        <main className="min-h-screen overflow-x-clip bg-[radial-gradient(circle_at_top,#F4EDE2_0%,#FAF7F2_42%,#F6F2EA_100%)] text-slate-800">
 
             {/* ===================================
-                PREMIUM HERO SECTION
+                CLASSIC PREMIUM HERO BANNER
             =================================== */}
 
-            <section className="relative isolate overflow-hidden bg-[#0b2a5b] text-white">
+            <section className="relative isolate overflow-hidden border-b border-amber-200/20 bg-gradient-to-br from-[#071B3D] via-[#0B2A5B] to-[#133873] text-white">
+                {/* Warm Gold & Sky Ambient Glows */}
+                <div className="pointer-events-none absolute -left-24 -top-24 h-80 w-80 rounded-full bg-amber-400/15 blur-3xl" />
+                <div className="pointer-events-none absolute -bottom-28 right-0 h-96 w-96 rounded-full bg-amber-300/10 blur-3xl" />
+                <div className="pointer-events-none absolute left-1/2 top-1/2 h-64 w-64 -translate-x-1/2 -translate-y-1/2 rounded-full bg-sky-300/10 blur-3xl" />
 
-                <div className="pointer-events-none absolute -left-32 -top-32 h-96 w-96 rounded-full bg-sky-400/15 blur-3xl" />
-
-                <div className="pointer-events-none absolute -bottom-40 -right-20 h-[450px] w-[450px] rounded-full bg-orange-400/15 blur-3xl" />
-
-                <div className="pointer-events-none absolute inset-0 opacity-[0.06]"
+                {/* Subtle Architectural Grid Pattern */}
+                <div
+                    className="pointer-events-none absolute inset-0 opacity-[0.06]"
                     style={{
                         backgroundImage:
-                            'radial-gradient(#ffffff 1px, transparent 1px)',
-                        backgroundSize: '24px 24px',
+                            'linear-gradient(to right, #ffffff 1px, transparent 1px), linear-gradient(to bottom, #ffffff 1px, transparent 1px)',
+                        backgroundSize: '36px 36px',
                     }}
                 />
 
-                <div className="wrap relative px-4 py-14 sm:py-20 lg:py-24">
-
+                <div className="wrap relative mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14 lg:py-16">
                     <div className="mx-auto max-w-3xl text-center">
-
-                        <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs font-bold uppercase tracking-wider text-sky-100 backdrop-blur-md">
-                            <Headphones size={16} className="text-orange-300" />
-                            Customer Care & Support
+                        <span className="inline-flex items-center gap-2 rounded-full border border-amber-300/30 bg-white/[0.08] px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-amber-200 backdrop-blur-sm">
+                            <Headphones size={15} className="text-amber-300" />
+                            {SITE.name || 'Balothia'} Concierge & Support
                         </span>
 
-                        <h1 className="mt-6 text-3xl font-black leading-tight tracking-tight sm:text-4xl md:text-5xl lg:text-[54px]">
-                            We're Here to
-                            <span className="mt-1 block text-orange-300">
-                                Help You
+                        <h1 className="mt-4 text-3xl font-black leading-[1.12] tracking-tight text-white sm:text-4xl md:text-5xl">
+                            Personal Care for Every
+                            <span className="mt-1 block bg-gradient-to-r from-amber-200 via-amber-300 to-amber-100 bg-clip-text text-transparent">
+                                Question & Order
                             </span>
                         </h1>
 
-                        <p className="mx-auto mt-5 max-w-xl text-sm leading-7 text-blue-100/90 sm:text-base">
-                            Have a question about an order, a product,
-                            or your delivery? Our friendly support team
-                            is always ready to assist you.
+                        <p className="mx-auto mt-4 max-w-xl text-sm leading-7 text-blue-100/90 sm:text-base">
+                            Whether you need help tracking a shipment, requesting a return,
+                            or choosing the right product, our team is ready to assist you.
                         </p>
 
-                        <div className="mt-7 flex flex-wrap items-center justify-center gap-4 text-xs font-semibold text-blue-100/90 sm:text-sm">
+                        <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2.5 text-xs font-semibold text-blue-100/90 sm:text-sm">
                             <span className="inline-flex items-center gap-2">
-                                <CheckCircle2 size={16} className="text-emerald-300" />
-                                Customer First
+                                <CheckCircle2 size={16} className="text-emerald-300 shrink-0" />
+                                Prompt & Helpful Replies
                             </span>
 
-                            <span className="hidden h-4 w-px bg-white/20 sm:block" />
+                            <span className="hidden h-4 w-px bg-white/20 sm:inline-block" />
 
                             <span className="inline-flex items-center gap-2">
-                                <ShieldCheck size={16} className="text-orange-300" />
-                                Secure Communication
+                                <ShieldCheck size={16} className="text-amber-300 shrink-0" />
+                                Verified Customer Support
                             </span>
                         </div>
 
                         {user && (
-                            <Link
-                                href="/support"
-                                className="mt-8 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-5 py-3 text-xs font-bold text-white transition hover:bg-white/20 sm:text-sm"
-                            >
-                                <MessageSquareText size={16} />
-                                Track Existing Support Messages
-                                <ArrowRight size={15} />
-                            </Link>
+                            <div className="mt-7">
+                                <Link
+                                    href="/support"
+                                    className="inline-flex items-center gap-2 rounded-full border border-amber-200/30 bg-white/10 px-5 py-2.5 text-xs font-bold text-white backdrop-blur-sm transition hover:border-amber-200/60 hover:bg-white/20 sm:text-sm"
+                                >
+                                    <MessageSquareText size={16} className="text-amber-300" />
+                                    Track Existing Support Messages
+                                    <ArrowRight size={15} />
+                                </Link>
+                            </div>
                         )}
                     </div>
                 </div>
             </section>
 
             {/* ===================================
-                MAIN CONTENT
+                MAIN CONTENT GRID
             =================================== */}
 
-            <section className="wrap relative px-4 pb-16 pt-8 sm:pb-24 sm:pt-12">
-
-                <div className="grid items-start gap-7 lg:grid-cols-[0.82fr_1.35fr] lg:gap-9">
+            <section className="wrap relative mx-auto max-w-8xl px-4 pb-16 pt-8 sm:px-6 sm:pb-24 sm:pt-12">
+                <div className="grid items-start gap-7 lg:grid-cols-[0.86fr_1.34fr] lg:gap-9">
 
                     {/* ===================================
-                        LEFT SIDEBAR
+                        LEFT SIDEBAR: INFO, POLICIES, GRIEVANCE
                     =================================== */}
 
-                    <aside className="space-y-6">
+                    <aside className="min-w-0 space-y-6 lg:sticky lg:top-6">
 
-                        {/* Contact Details */}
-
-                        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-shadow duration-300 hover:shadow-lg hover:shadow-slate-200/40">
-
-                            <div className="border-b border-slate-100 bg-gradient-to-r from-slate-50 to-white px-5 py-5 sm:px-6">
-
+                        {/* Contact Channels Card */}
+                        <div className="overflow-hidden rounded-2xl border border-amber-900/10 bg-white shadow-[0_14px_34px_-16px_rgba(11,42,91,0.14)]">
+                            <div className="border-b border-stone-100 bg-gradient-to-r from-[#FAF6EE] to-white px-5 py-5 sm:px-6">
                                 <div className="flex items-center gap-3">
-
-                                    <div className="grid h-11 w-11 place-items-center rounded-xl bg-[#0b2a5b]/[0.07] text-[#0b2a5b]">
-                                        <Headphones size={21} />
+                                    <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#0b2a5b] text-amber-300 shadow-sm">
+                                        <Headphones size={20} />
                                     </div>
 
-                                    <div>
-                                        <h2 className="text-base font-extrabold text-[#0b2a5b]">
-                                            Get in Touch
+                                    <div className="min-w-0">
+                                        <h2 className="text-base font-extrabold tracking-tight text-[#0b2a5b]">
+                                            Direct Contact Channels
                                         </h2>
-
                                         <p className="mt-0.5 text-xs text-slate-500">
-                                            We're happy to hear from you
+                                            Reach us through any preferred medium
                                         </p>
                                     </div>
                                 </div>
                             </div>
 
-                            <div className="divide-y divide-slate-100">
-
+                            <div className="divide-y divide-stone-100">
                                 {info.map(({ icon: Icon, label, value, href, hint }) => {
-
                                     const content = (
                                         <>
-                                            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#0b2a5b]/[0.06] text-[#0b2a5b] transition-all duration-300 group-hover:bg-[#0b2a5b] group-hover:text-white">
-                                                <Icon size={19} />
+                                            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-amber-900/10 bg-[#FAF7F2] text-[#0b2a5b] transition-all duration-200 group-hover:border-[#0b2a5b] group-hover:bg-[#0b2a5b] group-hover:text-amber-300">
+                                                <Icon size={18} />
                                             </span>
 
                                             <span className="min-w-0 flex-1">
-                                                <span className="block text-xs font-semibold text-slate-400">
+                                                <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-400">
                                                     {label}
                                                 </span>
 
-                                                <span className="mt-1 block break-words text-sm font-bold leading-relaxed text-slate-800">
+                                                <span className="mt-0.5 block break-words text-sm font-bold leading-snug text-slate-800">
                                                     {value || 'Contact information unavailable'}
                                                 </span>
 
-                                                <span className="mt-1 block text-[11px] text-slate-500">
+                                                <span className="mt-1 block text-xs text-slate-500">
                                                     {hint}
                                                 </span>
                                             </span>
@@ -540,7 +506,7 @@ export default function ContactPage() {
                                             {href && (
                                                 <ChevronRight
                                                     size={17}
-                                                    className="mt-3 shrink-0 text-slate-300 transition-transform group-hover:translate-x-1 group-hover:text-[#0b2a5b]"
+                                                    className="mt-2.5 shrink-0 text-slate-300 transition-transform group-hover:translate-x-1 group-hover:text-[#0b2a5b]"
                                                 />
                                             )}
                                         </>
@@ -550,14 +516,14 @@ export default function ContactPage() {
                                         <a
                                             key={label}
                                             href={href}
-                                            className="group flex min-w-0 items-start gap-3.5 p-4 transition-colors hover:bg-slate-50 sm:p-5"
+                                            className="group flex min-w-0 items-start gap-3.5 p-4 transition-colors hover:bg-[#FAF7F2]/80 sm:px-6 sm:py-4"
                                         >
                                             {content}
                                         </a>
                                     ) : (
                                         <div
                                             key={label}
-                                            className="group flex min-w-0 items-start gap-3.5 p-4 sm:p-5"
+                                            className="group flex min-w-0 items-start gap-3.5 p-4 sm:px-6 sm:py-4"
                                         >
                                             {content}
                                         </div>
@@ -566,103 +532,93 @@ export default function ContactPage() {
                             </div>
                         </div>
 
-                        {/* Quick Help */}
-
-                        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-
-                            <div className="flex items-center gap-3">
-
-                                <div className="grid h-10 w-10 place-items-center rounded-xl bg-orange-50 text-orange-500">
-                                    <Sparkles size={19} />
-                                </div>
-
-                                <h3 className="text-sm font-extrabold text-slate-900">
-                                    Quick Help & Support
-                                </h3>
-                            </div>
-
-                            <p className="mt-3 text-xs leading-6 text-slate-500">
-                                Looking for an immediate answer?
-                                Explore our helpful customer policies.
-                            </p>
-
-                            <div className="mt-4 space-y-2">
-
-                                {policies.map((p) => (
-                                    <Link
-                                        key={p.slug}
-                                        href={`/policies/${p.slug}`}
-                                        className="group flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/70 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-[#0b2a5b]/20 hover:bg-[#0b2a5b]/[0.04] hover:text-[#0b2a5b]"
-                                    >
-                                        <span className="min-w-0">
-                                            {p.title}
-                                        </span>
-
-                                        <ArrowRight
-                                            size={16}
-                                            className="shrink-0 text-slate-400 transition-transform group-hover:translate-x-1"
-                                        />
-                                    </Link>
-                                ))}
-
-                            </div>
-                        </div>
-
-                        {/* Grievance Officer */}
-
-                        <div className="relative overflow-hidden rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50/80 via-white to-slate-50 p-5 shadow-sm sm:p-6">
-
-                            <div className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-blue-100/50 blur-2xl" />
-
-                            <div className="relative">
-
+                        {/* Quick Policies Card */}
+                        {policies.length > 0 && (
+                            <div className="rounded-2xl border border-amber-900/10 bg-white p-5 shadow-[0_12px_28px_-16px_rgba(11,42,91,0.12)] sm:p-6">
                                 <div className="flex items-center gap-3">
-
-                                    <div className="grid h-10 w-10 place-items-center rounded-xl bg-[#0b2a5b] text-white">
-                                        <ShieldCheck size={20} />
+                                    <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-amber-50 text-amber-700 ring-1 ring-amber-200/70">
+                                        <Sparkles size={18} />
                                     </div>
 
                                     <h3 className="text-sm font-extrabold text-[#0b2a5b]">
-                                        Grievance Officer
+                                        Helpful Store Policies
                                     </h3>
                                 </div>
 
-                                <p className="mt-4 text-sm font-extrabold text-slate-800">
-                                    {SITE.grievanceOfficer.name}
-                                </p>
-
-                                <a
-                                    href={`mailto:${SITE.grievanceOfficer.email}`}
-                                    className="mt-1 inline-block break-all text-xs font-bold text-blue-700 hover:underline"
-                                >
-                                    {SITE.grievanceOfficer.email}
-                                </a>
-
                                 <p className="mt-3 text-xs leading-6 text-slate-500">
-                                    In accordance with consumer protection
-                                    guidelines, we acknowledge formal
-                                    complaints within 48 hours.
+                                    Find quick answers regarding deliveries, returns, and order cancellations.
                                 </p>
+
+                                <div className="mt-4 space-y-2">
+                                    {policies.map((p) => (
+                                        <Link
+                                            key={p.slug}
+                                            href={`/policies/${p.slug}`}
+                                            className="group flex items-center justify-between gap-3 rounded-xl border border-stone-200/80 bg-[#FAF7F2]/75 px-4 py-3 text-xs font-bold text-slate-700 transition hover:border-[#0b2a5b]/30 hover:bg-[#0b2a5b]/[0.04] hover:text-[#0b2a5b] sm:text-sm"
+                                        >
+                                            <span className="min-w-0 truncate">{p.title}</span>
+                                            <ArrowRight
+                                                size={15}
+                                                className="shrink-0 text-slate-400 transition-transform group-hover:translate-x-1 group-hover:text-[#0b2a5b]"
+                                            />
+                                        </Link>
+                                    ))}
+                                </div>
                             </div>
-                        </div>
+                        )}
+
+                        {/* Grievance Officer Card */}
+                        {SITE.grievanceOfficer && (
+                            <div className="relative overflow-hidden rounded-2xl border border-[#0b2a5b]/15 bg-gradient-to-br from-[#F4F7FC] via-white to-[#FAF6EE] p-5 shadow-[0_12px_28px_-16px_rgba(11,42,91,0.14)] sm:p-6">
+                                <div className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-amber-300/15 blur-2xl" />
+
+                                <div className="relative">
+                                    <div className="flex items-center gap-3">
+                                        <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#0b2a5b] text-amber-300">
+                                            <ShieldCheck size={19} />
+                                        </div>
+
+                                        <h3 className="text-sm font-extrabold text-[#0b2a5b]">
+                                            Grievance Officer
+                                        </h3>
+                                    </div>
+
+                                    {SITE.grievanceOfficer.name && (
+                                        <p className="mt-4 text-sm font-extrabold text-slate-900">
+                                            {SITE.grievanceOfficer.name}
+                                        </p>
+                                    )}
+
+                                    {SITE.grievanceOfficer.email && (
+                                        <a
+                                            href={`mailto:${SITE.grievanceOfficer.email}`}
+                                            className="mt-1 inline-block break-all text-xs font-bold text-[#0b2a5b] underline decoration-amber-400/70 underline-offset-4 hover:text-amber-800"
+                                        >
+                                            {SITE.grievanceOfficer.email}
+                                        </a>
+                                    )}
+
+                                    <p className="mt-3 text-xs leading-6 text-slate-600">
+                                        In accordance with applicable consumer guidelines, formal
+                                        escalations are acknowledged within 48 hours.
+                                    </p>
+                                </div>
+                            </div>
+                        )}
 
                         {/* Privacy Assurance */}
-
-                        <div className="flex items-start gap-3 rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4">
-
+                        <div className="flex items-start gap-3 rounded-2xl border border-emerald-200/80 bg-emerald-50/70 p-4">
                             <LockKeyhole
-                                size={19}
+                                size={18}
                                 className="mt-0.5 shrink-0 text-emerald-700"
                             />
 
                             <div>
-                                <p className="text-xs font-extrabold text-emerald-900">
-                                    Your Information Is Safe
+                                <p className="text-xs font-extrabold text-emerald-950">
+                                    Your Information Is Protected
                                 </p>
-
-                                <p className="mt-1 text-xs leading-5 text-emerald-800/80">
-                                    We use your contact details only
-                                    to respond to your inquiry.
+                                <p className="mt-0.5 text-xs leading-5 text-emerald-900/80">
+                                    Details submitted here are used strictly to assist with your inquiry.
                                 </p>
                             </div>
                         </div>
@@ -670,60 +626,52 @@ export default function ContactPage() {
                     </aside>
 
                     {/* ===================================
-                        RIGHT CONTACT FORM
+                        RIGHT COLUMN: CONTACT FORM CARD
                     =================================== */}
 
                     <div
                         id="contact-form"
-                        className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-200/40"
+                        className="min-w-0 overflow-hidden rounded-2xl border border-amber-900/10 bg-white shadow-[0_20px_50px_-18px_rgba(11,42,91,0.16)]"
                     >
-
                         {/* Form Header */}
-
-                        <div className="border-b border-slate-100 bg-gradient-to-r from-slate-50 to-white px-5 py-6 sm:px-8 sm:py-7">
-
-                            <div className="flex items-center gap-3">
-
-                                <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[#0b2a5b] text-white shadow-lg shadow-blue-900/15">
-                                    <MessageSquareText size={23} />
+                        <div className="border-b border-stone-100 bg-gradient-to-r from-[#FAF6EE] via-[#FFFDF9] to-white px-5 py-6 sm:px-8 sm:py-7">
+                            <div className="flex items-start gap-3.5 sm:items-center">
+                                <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[#0b2a5b] text-amber-300 shadow-md shadow-[#0b2a5b]/15">
+                                    <MessageSquareText size={22} />
                                 </div>
 
                                 <div className="min-w-0">
+                                    <span className="inline-block text-[11px] font-bold uppercase tracking-[0.14em] text-amber-800">
+                                        Write To Us
+                                    </span>
                                     <h2 className="text-xl font-extrabold tracking-tight text-[#0b2a5b] sm:text-2xl">
                                         Send Us a Message
                                     </h2>
-
                                     <p className="mt-1 text-xs leading-5 text-slate-500 sm:text-sm">
-                                        Complete the form and our team
-                                        will assist you.
+                                        Share your details below and our support specialist will get back to you.
                                     </p>
                                 </div>
                             </div>
                         </div>
 
                         {/* Form Body */}
-
                         <form
                             onSubmit={submit}
                             noValidate
-                            className="space-y-6 p-5 sm:p-8"
+                            className="space-y-7 p-5 sm:p-8"
                         >
-
                             <ServerError msg={serverError} />
 
-                            {/* Personal Information */}
-
+                            {/* Section 1: Personal Information */}
                             <div>
-                                <div className="mb-4 flex items-center gap-2">
-                                    <span className="h-5 w-1 rounded-full bg-orange-400" />
-
-                                    <h3 className="text-sm font-extrabold text-slate-800">
-                                        Personal Information
+                                <div className="mb-4 flex items-center gap-2.5">
+                                    <span className="h-5 w-1 rounded-full bg-amber-500" />
+                                    <h3 className="text-sm font-extrabold tracking-tight text-[#0b2a5b]">
+                                        Personal & Order Details
                                     </h3>
                                 </div>
 
                                 <div className="grid min-w-0 gap-5 sm:grid-cols-2">
-
                                     <FormField
                                         id="contact-name"
                                         label="Full Name *"
@@ -776,7 +724,7 @@ export default function ContactPage() {
                                         id="contact-orderId"
                                         label="Order ID (Optional)"
                                         icon={Hash}
-                                        placeholder="e.g. A1B2C3"
+                                        placeholder="e.g. #BLT1042"
                                         maxLength={24}
                                         value={f.orderId}
                                         onChange={(e) =>
@@ -790,23 +738,19 @@ export default function ContactPage() {
                                 </div>
                             </div>
 
-                            {/* Query Topic */}
-
-                            <div>
-
-                                <div className="mb-3 flex items-center gap-2">
-                                    <span className="h-5 w-1 rounded-full bg-orange-400" />
-
+                            {/* Section 2: Topic Selection */}
+                            <div className="rounded-2xl border border-stone-200/75 bg-[#FAF7F2]/65 p-4 sm:p-5">
+                                <div className="mb-3 flex items-center gap-2.5">
+                                    <span className="h-5 w-1 rounded-full bg-amber-500" />
                                     <label
                                         htmlFor="contact-topic"
-                                        className="text-sm font-extrabold text-slate-800"
+                                        className="text-sm font-extrabold tracking-tight text-[#0b2a5b]"
                                     >
                                         How Can We Help You? *
                                     </label>
                                 </div>
 
                                 <div className="flex flex-wrap gap-2">
-
                                     {TOPICS.map((topic) => {
                                         const active = f.topic === topic;
 
@@ -822,8 +766,8 @@ export default function ContactPage() {
                                                     text-xs font-bold transition-all duration-200
                                                     disabled:cursor-not-allowed disabled:opacity-60
                                                     ${active
-                                                        ? 'border-[#0b2a5b] bg-[#0b2a5b] text-white shadow-md shadow-blue-900/10'
-                                                        : 'border-slate-200 bg-white text-slate-600 hover:border-[#0b2a5b]/40 hover:bg-blue-50/50 hover:text-[#0b2a5b]'
+                                                        ? 'border-[#0b2a5b] bg-[#0b2a5b] text-amber-200 shadow-sm shadow-[#0b2a5b]/20'
+                                                        : 'border-stone-200 bg-white text-slate-700 hover:border-[#0b2a5b]/40 hover:bg-amber-50/60 hover:text-[#0b2a5b]'
                                                     }
                                                 `}
                                             >
@@ -831,7 +775,6 @@ export default function ContactPage() {
                                             </button>
                                         );
                                     })}
-
                                 </div>
 
                                 <select
@@ -843,7 +786,7 @@ export default function ContactPage() {
                                     aria-invalid={Boolean(touched.topic && errors.topic)}
                                     className={`
                                         ${inputClasses}
-                                        mt-3 cursor-pointer
+                                        mt-3.5 cursor-pointer bg-white
                                         ${touched.topic && errors.topic ? errorClasses : ''}
                                     `}
                                 >
@@ -859,22 +802,20 @@ export default function ContactPage() {
                                 </select>
 
                                 {touched.topic && errors.topic && (
-                                    <p className="mt-1.5 text-xs font-medium text-red-600" role="alert">
+                                    <p className="mt-1.5 text-xs font-semibold text-red-600" role="alert">
                                         {errors.topic}
                                     </p>
                                 )}
                             </div>
 
-                            {/* Message */}
-
+                            {/* Section 3: Message */}
                             <div>
-
-                                <div className="mb-2 flex items-center justify-between gap-2">
-
+                                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                                     <label
                                         htmlFor="contact-message"
-                                        className="text-sm font-extrabold text-slate-800"
+                                        className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-700"
                                     >
+                                        <span className="h-4 w-1 rounded-full bg-amber-500" />
                                         Your Message *
                                     </label>
 
@@ -888,7 +829,7 @@ export default function ContactPage() {
                                     rows={6}
                                     maxLength={1500}
                                     disabled={busy}
-                                    placeholder="Please describe your question or issue in detail. If it's about a particular product or order, mention its name or ID..."
+                                    placeholder="Please describe your question or request in detail. Including your order ID or product name helps us assist you faster..."
                                     value={f.message}
                                     onChange={(e) => handleChange('message', e.target.value)}
                                     onBlur={() => handleBlur('message')}
@@ -905,21 +846,22 @@ export default function ContactPage() {
                                     id="contact-message-help"
                                     className="mt-2 flex flex-wrap items-center justify-between gap-2"
                                 >
-                                    <span className="text-xs font-medium text-red-600" role="alert">
+                                    <span className="text-xs font-semibold text-red-600" role="alert">
                                         {touched.message ? errors.message : ''}
                                     </span>
 
-                                    <span className={`text-xs font-semibold tabular-nums ${f.message.length >= 1400
-                                        ? 'text-orange-600'
-                                        : 'text-slate-400'
-                                        }`}>
+                                    <span
+                                        className={`text-xs font-semibold tabular-nums ${f.message.length >= 1400
+                                            ? 'text-amber-700'
+                                            : 'text-slate-400'
+                                            }`}
+                                    >
                                         {f.message.length} / 1500
                                     </span>
                                 </div>
                             </div>
 
                             {/* Honeypot Spam Protection */}
-
                             <div
                                 aria-hidden="true"
                                 className="pointer-events-none absolute -left-[9999px] h-0 w-0 overflow-hidden"
@@ -927,7 +869,6 @@ export default function ContactPage() {
                                 <label htmlFor="contact-website">
                                     Website
                                 </label>
-
                                 <input
                                     id="contact-website"
                                     type="text"
@@ -940,22 +881,15 @@ export default function ContactPage() {
                             </div>
 
                             {/* Submit Footer */}
-
-                            <div className="border-t border-slate-100 pt-5">
-
+                            <div className="border-t border-stone-100 pt-6">
                                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-
                                     <div className="flex items-start gap-2.5">
-
                                         <LockKeyhole
                                             size={17}
-                                            className="mt-0.5 shrink-0 text-emerald-600"
+                                            className="mt-0.5 shrink-0 text-emerald-700"
                                         />
-
                                         <p className="max-w-xs text-xs leading-5 text-slate-500">
-                                            Your information is protected
-                                            and will only be used to handle
-                                            your inquiry.
+                                            Your information is kept confidential and used only to resolve your request.
                                         </p>
                                     </div>
 
@@ -967,9 +901,9 @@ export default function ContactPage() {
                                             justify-center gap-2.5 rounded-xl
                                             bg-[#0b2a5b] px-7 py-3.5
                                             text-sm font-extrabold text-white
-                                            shadow-lg shadow-blue-950/15
-                                            transition-all duration-300
-                                            hover:-translate-y-0.5 hover:bg-[#082046]
+                                            shadow-lg shadow-[#0b2a5b]/20
+                                            transition-all duration-200
+                                            hover:-translate-y-0.5 hover:bg-[#082046] hover:text-amber-200
                                             hover:shadow-xl
                                             focus:outline-none focus:ring-4
                                             focus:ring-[#0b2a5b]/20
@@ -996,7 +930,6 @@ export default function ContactPage() {
                                     </button>
                                 </div>
                             </div>
-
                         </form>
                     </div>
                 </div>

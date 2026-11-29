@@ -6,10 +6,8 @@ import { api } from '@/lib/api';
 import HeroSlider from '@/components/HeroSlider';
 import HomeSections from '@/components/HomeSections';
 
-// Public folder mein rakhi hui wide banner image ka path
-const BANNER_IMG = '/image/slider4.png';
+const BANNER_IMG = '/image/slider/slider4.png';
 
-// "value" must match the age groups used by the products: 0-3, 3-6, 6-9, 9-12 or 12+
 const AGE_ITEMS = [
   { title: '0-3 Years', value: '0-3', img: '/image/baby1.jpg' },
   { title: '3-6 Years', value: '3-6', img: '/image/baby2.jpg' },
@@ -19,7 +17,7 @@ const AGE_ITEMS = [
 ];
 
 // category: the slug of a category from Admin > Categories (shown next to the name, for example /stem-toys).
-// search:   a fallback keyword, used while that category does not exist yet.
+// search: a fallback keyword, used while that category does not exist yet.
 const CATEGORY_ITEMS = [
   { title: 'Pretend Play & Doctor Sets', category: 'pretend-play', search: 'doctor', img: '/image/gift1.jpg' },
   { title: 'Die-Cast Cars & Vehicles', category: 'vehicles', search: 'car', img: '/image/gift2.jpg' },
@@ -35,7 +33,7 @@ export default function Home() {
 
   useEffect(() => {
     api('/categories', { auth: false })
-      .then((list) => setSlugs(new Set(list.map((c) => c.slug))))
+      .then((list) => setSlugs(new Set((list || []).map((c) => c.slug))))
       .catch(() => setSlugs(new Set()));
   }, []);
 
@@ -46,14 +44,27 @@ export default function Home() {
       : `/products?search=${encodeURIComponent(item.search)}`;
 
   return (
-    <>
+    <main className="min-h-screen overflow-x-clip bg-[#f3f6fa]">
       <HeroSlider />
 
-      <HomeSections />
+      {/* Product Cards: Clean White Surface, Soft Shadow & Title Top/Bottom Spacing */}
+      <div
+        className="
+          [&_article]:!rounded-2xl [&_article]:!bg-white [&_article]:!shadow-[0_4px_18px_rgba(15,23,42,0.05)] [&_article]:transition-all [&_article]:duration-300 [&_article]:hover:!-translate-y-0.5 [&_article]:hover:!shadow-[0_10px_26px_rgba(15,23,42,0.08)]
+          [&_.card]:!rounded-2xl [&_.card]:!bg-white [&_.card]:!shadow-[0_4px_18px_rgba(15,23,42,0.05)] [&_.card]:transition-all [&_.card]:duration-300 [&_.card]:hover:!-translate-y-0.5 [&_.card]:hover:!shadow-[0_10px_26px_rgba(15,23,42,0.08)]
+          [&_article_h3]:!mt-2.5 [&_article_h3]:!mb-2.5 [&_article_h3]:!leading-snug
+          [&_article_h4]:!mt-2.5 [&_article_h4]:!mb-2.5 [&_article_h4]:!leading-snug
+          [&_article_a[href*='/products/']]:!mt-1.5 [&_article_a[href*='/products/']]:!mb-2 [&_article_a[href*='/products/']]:!leading-snug
+          [&_.card_h3]:!mt-2.5 [&_.card_h3]:!mb-2.5 [&_.card_h3]:!leading-snug
+          [&_.card_h4]:!mt-2.5 [&_.card_h4]:!mb-2.5 [&_.card_h4]:!leading-snug
+        "
+      >
+        <HomeSections />
+      </div>
 
       {/* Shop By Category */}
       <section className="wrap pb-8 pt-6 sm:pb-10">
-        <h2 className="mb-6 text-center text-xl font-extrabold text-slate-800 sm:text-2xl">
+        <h2 className="mb-6 text-center text-xl font-extrabold text-slate-900 sm:text-2xl">
           Shop By Category
         </h2>
 
@@ -63,9 +74,9 @@ export default function Home() {
             <Link
               key={item.title}
               href={categoryHref(item)}
-              className="group flex flex-col items-center rounded-2xl bg-white p-2 text-center transition-all duration-300 hover:-translate-y-1 hover:shadow-lg sm:p-3"
+              className="group flex flex-col items-center rounded-2xl bg-white p-2.5 text-center shadow-[0_4px_18px_rgba(15,23,42,0.05)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_10px_26px_rgba(15,23,42,0.08)] sm:p-3.5"
             >
-              <div className="relative aspect-square w-full overflow-hidden rounded-2xl bg-[#e3f2fd]">
+              <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-[#f8fafc]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={item.img}
@@ -75,7 +86,7 @@ export default function Home() {
                 />
               </div>
 
-              <span className="mt-3 text-sm font-bold text-slate-800 transition-colors duration-300 group-hover:text-rose-600 sm:text-base lg:text-lg">
+              <span className="mt-3 mb-1.5 text-sm font-bold leading-snug text-slate-900 transition-colors duration-300 group-hover:text-blue-600 sm:text-base lg:text-lg">
                 {item.title}
               </span>
             </Link>
@@ -83,12 +94,12 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Responsive Wide Store Banner (No Cropping on Mobile, Tablet & Desktop) */}
-      <section className="wrap py-3 sm:py-5">
+      {/* Full-Width Responsive Store Banner (No Hover, No Cropping) */}
+      <section className="w-full py-3 sm:py-5">
         <Link
           href="/products"
           aria-label="Classic Dolls and Toys Store — Shop Now"
-          className="group relative block w-full overflow-hidden rounded-xl border border-slate-200/80 bg-[#eef6ff] shadow-sm transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-xl active:scale-[0.995] sm:rounded-2xl lg:rounded-3xl"
+          className="block w-full overflow-hidden bg-white"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -97,48 +108,42 @@ export default function Home() {
             loading="lazy"
             decoding="async"
             draggable={false}
-            className="block h-auto w-full transform-gpu transition-transform duration-500 ease-out group-hover:scale-[1.015]"
-          />
-
-          {/* Subtle hover sheen overlay */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-blue-950/0 via-white/0 to-amber-500/0 transition-colors duration-300 group-hover:from-blue-950/5 group-hover:to-amber-500/10"
+            className="block h-auto w-full max-w-full object-contain object-center"
           />
         </Link>
       </section>
 
-      {/* Shop By Age */}
-      <section className="wrap pb-10 pt-6 sm:pt-8">
-        <h2 className="mb-5 text-center text-xl font-extrabold text-slate-800 sm:text-2xl">
+      {/* Shop By Age — Full Head Visibility + Smooth Hover */}
+      <section className="wrap pb-12 pt-6 sm:pt-8">
+        <h2 className="mb-6 text-center text-xl font-extrabold text-slate-900 sm:text-2xl">
           Shop By Age
         </h2>
 
         {/* Mobile: horizontal scroll | Tablet: 3 columns | Desktop: 5 columns */}
-        <div className="no-scrollbar -mx-3 flex gap-3 overflow-x-auto px-3 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-visible sm:px-0 md:grid-cols-5 md:gap-5 lg:gap-6">
+        <div className="no-scrollbar -mx-3 flex gap-4 overflow-x-auto px-4 pt-2 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-5 sm:overflow-visible sm:px-0 md:grid-cols-5 md:gap-6">
           {AGE_ITEMS.map((item) => (
             <Link
               key={item.value}
               href={`/products?ageGroup=${encodeURIComponent(item.value)}`}
-              className="group flex w-36 shrink-0 flex-col items-center p-2 text-center sm:w-auto sm:p-3 lg:p-4"
+              className="group flex w-36 shrink-0 flex-col items-center p-2 text-center sm:w-auto sm:p-3"
             >
-              <div className="relative flex aspect-square w-24 items-end justify-center overflow-visible rounded-full sm:w-28 md:w-32 lg:w-36">
+              <div className="relative flex aspect-square w-28 items-center justify-center overflow-hidden rounded-full transition-all duration-300 ease-out group-hover:-translate-y-1.5 group-hover:drop-shadow-[0_12px_18px_rgba(15,23,42,0.16)] sm:w-32 md:w-36 lg:w-40">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={item.img}
                   alt={item.title}
-                  className="h-full w-full object-contain object-bottom transition-transform duration-300 ease-out group-hover:-translate-y-1.5 group-hover:scale-110"
+                  className="h-full w-full transform-gpu object-cover object-top mix-blend-multiply transition-transform duration-300 ease-out group-hover:scale-105"
                   draggable={false}
                 />
               </div>
 
-              <span className="mt-3 text-sm font-bold text-slate-800 transition-colors duration-300 group-hover:text-rose-600 sm:text-base">
+              <span className="mt-3.5 text-sm font-bold leading-snug text-slate-800 transition-all duration-300 group-hover:translate-y-0.5 group-hover:text-blue-600 sm:text-base">
                 {item.title}
               </span>
             </Link>
           ))}
         </div>
       </section>
-    </>
+    </main>
   );
 }

@@ -4,7 +4,7 @@ import path from 'path';
 const nextConfig = {
   reactStrictMode: true,
   turbopack: { root: path.resolve('.') },
-  allowedDevOrigins: ['10.32.134.144'],
+  allowedDevOrigins: ['10.103.216.144'],
 
 };
 

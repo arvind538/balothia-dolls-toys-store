@@ -19,6 +19,8 @@ const orderSchema = new mongoose.Schema(
             city: { type: String, required: true },
             state: { type: String, required: true },
             pincode: { type: String, required: true },
+            landmark: String,
+            addressType: { type: String, enum: ['Home', 'Work', 'Other'], default: 'Home' },
         },
         paymentMethod: { type: String, enum: ['razorpay', 'cod'], required: true },
         razorpayOrderId: String,

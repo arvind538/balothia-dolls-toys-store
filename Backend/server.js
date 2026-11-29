@@ -33,6 +33,8 @@ app.use('/api/orders', require('./routes/orderRoutes'));
 app.use('/api/home', require('./routes/homeRoutes'));
 app.use('/api/contact', require('./routes/contactRoutes'));
 app.use('/api/support', require('./routes/supportRoutes'));
+app.use('/api/location', require('./routes/locationRoutes'));
+app.use('/api/addresses', require('./routes/addressRoutes'));
 app.use('/api/admin', require('./routes/adminRoutes'));
 
 app.use(notFound);

@@ -23,7 +23,7 @@ exports.register = asyncHandler(async (req, res) => {
     const pErr = passwordError(password);
     if (pErr) throw httpError(400, pErr);
 
-    if (await User.findOne({ email })) throw httpError(409, 'Ye email pehle se registered hai. Login karo.');
+    if (await User.findOne({ email })) throw httpError(409, 'Email already registered. Try again Login .');
 
     const user = await User.create({ name: name.trim(), email, phone, password, lastLoginAt: new Date(), loginCount: 1 });
     res.status(201).json({ user: pack(user), token: sign(user._id) });

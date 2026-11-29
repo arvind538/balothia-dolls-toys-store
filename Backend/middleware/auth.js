@@ -23,7 +23,7 @@ exports.optionalAuth = async (req, res, next) => {
             req.user = await User.findById(id).select('-password');
         }
     } catch {
-        // An invalid or expired token simply means the visitor is treated as a guest.
+
     }
     next();
 };

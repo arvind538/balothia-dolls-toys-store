@@ -35,7 +35,7 @@ const orderCreate = [
     body('shippingAddress.state').trim().notEmpty().withMessage('State zaroori hai'),
     body('shippingAddress.pincode').matches(/^\d{6}$/).withMessage('6 digit pincode daalo'),
     body('paymentMethod').isIn(['razorpay', 'cod']).withMessage('Payment method galat hai'),
-    body('items').isArray({ min: 1 }).withMessage('Cart khali hai'),
+    body('items').isArray({ min: 1 }).withMessage('Cart Empty'),
     body('items.*.productId').isMongoId().withMessage('Invalid product id'),
     body('items.*.qty').isInt({ min: 1, max: 10 }).withMessage('Quantity 1-10 ke beech ho').toInt(),
 ];

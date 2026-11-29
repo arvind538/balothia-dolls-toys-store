@@ -8,28 +8,7 @@ import { cld } from '@/lib/img';
 import { useCart } from '@/context/CartContext';
 import { useAuth } from '@/context/AuthContext';
 
-// export function Stars({ value = 0, count }) {
-//     return (
-//         <div className="flex items-center gap-1">
-//             <div className="flex items-center gap-0.5">
-//                 {[1, 2, 3, 4, 5].map((i) => (
-//                     <Star
-//                         key={i}
-//                         size={11}
-//                         className={
-//                             i <= Math.round(value)
-//                                 ? 'fill-amber-400 text-amber-400'
-//                                 : 'fill-slate-100 text-slate-300'
-//                         }
-//                     />
-//                 ))}
-//             </div>
-//             {count != null && (
-//                 <span className="text-[11px] font-medium text-slate-400">({count})</span>
-//             )}
-//         </div>
-//     );
-// }
+
 
 export function Stars({ value = 0, count, size = 13, showValue = true }) {
     const v = Math.min(5, Math.max(0, Number(value) || 0));

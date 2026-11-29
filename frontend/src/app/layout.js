@@ -36,34 +36,3 @@ export default function RootLayout({ children }) {
   );
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-// import './globals.css';
-// import Providers from '@/components/Providers';
-
-// export const metadata = {
-//   title: 'Balothia Refrigeration – Electronic Toys & Learning Store',
-//   description: 'Electronic toys & games for child education. Learn. Play. Grow every day!',
-// };
-// export const viewport = { width: 'device-width', initialScale: 1 };
-
-// export default function RootLayout({ children }) {
-//   return (
-//     <html lang="en" className="overflow-x-clip">
-//       <body className="overflow-x-clip">
-//         <Providers>{children}</Providers>
-//       </body>
-//     </html>
-//   );
-// }

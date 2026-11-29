@@ -29,41 +29,39 @@ const PERKS = [
 
 export function AuthShell({ title, subtitle, children, footer }) {
     return (
-        <div className="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
-            <aside className="relative hidden overflow-hidden bg-gradient-to-br from-[#0b2a5b] via-[#123a85] to-[#1d4ed8] p-12 text-white lg:flex lg:flex-col lg:justify-between">
-                <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-white/10" />
-                <div className="pointer-events-none absolute -bottom-32 -left-20 h-80 w-80 rounded-full bg-white/5" />
-                <div className="relative"><BrandLogo light /></div>
-                <div className="relative">
-                    <p className="text-5xl">🤖 🔬 🧩</p>
-                    <h2 className="mt-4 text-4xl font-black leading-tight">LEARN. PLAY.<br />GROW EVERY DAY!</h2>
-                    <p className="mt-3 max-w-sm text-blue-100">Electronic toys &amp; games for child education, loved by kids and trusted by parents.</p>
-                    <ul className="mt-8 space-y-4">
-                        {PERKS.map(([Icon, t, s]) => (
-                            <li key={t} className="flex items-center gap-3">
-                                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-white/15"><Icon size={20} /></span>
-                                <span><span className="block text-sm font-semibold">{t}</span><span className="text-xs text-blue-200">{s}</span></span>
-                            </li>
-                        ))}
-                    </ul>
-                </div>
-                <p className="relative text-xs text-blue-200">© {new Date().getFullYear()} Balothia Refrigeration · Jaipur, Rajasthan</p>
-            </aside>
-
-            <main className="flex items-center justify-center bg-slate-50 px-4 py-10">
-                <div className="w-full max-w-md">
-                    <div className="mb-6 flex justify-center lg:hidden"><BrandLogo /></div>
-                    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-                        <h1 className="text-2xl font-extrabold text-[#0b2a5b]">{title}</h1>
-                        {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}
-                        <div className="mt-6">{children}</div>
+        <div className="wrap py-6 sm:py-10">
+            <div className="mx-auto grid max-w-5xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg lg:grid-cols-[1fr_1.1fr]">
+                <aside className="relative hidden overflow-hidden bg-gradient-to-br from-[#0b2a5b] via-[#123a85] to-[#1d4ed8] p-10 text-white lg:flex lg:flex-col lg:justify-center">
+                    <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-white/10" />
+                    <div className="pointer-events-none absolute -bottom-24 -left-16 h-72 w-72 rounded-full bg-white/5" />
+                    <div className="relative">
+                        <p className="text-5xl">🤖 🔬 🧩</p>
+                        <h2 className="mt-4 text-3xl font-black leading-tight">LEARN. PLAY.<br />GROW EVERY DAY!</h2>
+                        <p className="mt-3 max-w-sm text-blue-100">
+                            Login or create a free account to browse our toys and dolls, save your delivery address and place orders.
+                        </p>
+                        <ul className="mt-8 space-y-4">
+                            {PERKS.map(([Icon, t, s]) => (
+                                <li key={t} className="flex items-center gap-3">
+                                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-white/15"><Icon size={20} /></span>
+                                    <span><span className="block text-sm font-semibold">{t}</span><span className="text-xs text-blue-200">{s}</span></span>
+                                </li>
+                            ))}
+                        </ul>
                     </div>
-                    {footer && <div className="mt-5 text-center text-sm text-slate-600">{footer}</div>}
-                </div>
-            </main>
+                </aside>
+
+                <section className="p-6 sm:p-9">
+                    <h1 className="text-2xl font-extrabold text-[#0b2a5b]">{title}</h1>
+                    {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}
+                    <div className="mt-6">{children}</div>
+                    {footer && <div className="mt-6 border-t pt-5 text-center text-sm text-slate-600">{footer}</div>}
+                </section>
+            </div>
         </div>
     );
 }
+
 
 export function Field({ label, icon: Icon, prefix, error, type = 'text', ...props }) {
     const [show, setShow] = useState(false);

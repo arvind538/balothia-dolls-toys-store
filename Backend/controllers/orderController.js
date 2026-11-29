@@ -3,13 +3,14 @@ const crypto = require('crypto');
 const Order = require('../models/Order');
 const Product = require('../models/Product');
 const StockLog = require('../models/StockLog');
+const { isName, isPhone } = require('../utils/validate');
 const { asyncHandler, httpError } = require('../middleware/error');
 
 const razorpay = () => new Razorpay({ key_id: process.env.RAZORPAY_KEY_ID, key_secret: process.env.RAZORPAY_KEY_SECRET });
 
 const calc = (lines) => {
     const itemsPrice = lines.reduce((s, i) => s + i.price * i.qty, 0);
-    const shippingPrice = itemsPrice >= 999 ? 0 : 49;
+    const shippingPrice = itemsPrice >= 499 ? 0 : 49;
     const totalPrice = itemsPrice + shippingPrice;
     const gstIncluded = +(totalPrice - totalPrice / 1.18).toFixed(2); // 18% GST included in price
     return { itemsPrice, shippingPrice, totalPrice, gstIncluded };
@@ -28,7 +29,25 @@ exports.createOrder = asyncHandler(async (req, res) => {
     const { items, shippingAddress: a = {}, paymentMethod } = req.body;
     if (!items?.length) throw httpError(400, 'Cart is empty');
     if (!['razorpay', 'cod'].includes(paymentMethod)) throw httpError(400, 'Invalid payment method');
-    for (const k of ['name', 'phone', 'address', 'city', 'state', 'pincode']) if (!a[k]) throw httpError(400, `Address: ${k} is required`);
+    // for (const k of ['name', 'phone', 'address', 'city', 'state', 'pincode']) if (!a[k]) throw httpError(400, `Address: ${k} is required`);
+
+    // The delivery location must be complete and valid. It is checked here too, so an order can never be placed without one.
+    const addr = {
+        name: String(a.name || '').trim(),
+        phone: String(a.phone || '').trim(),
+        address: String(a.address || '').trim(),
+        landmark: String(a.landmark || '').trim().slice(0, 80),
+        city: String(a.city || '').trim(),
+        state: String(a.state || '').trim(),
+        pincode: String(a.pincode || '').trim(),
+        addressType: ['Home', 'Work', 'Other'].includes(a.addressType) ? a.addressType : 'Home',
+    };
+    if (!/^[1-9]\d{5}$/.test(addr.pincode) || addr.city.length < 2 || addr.state.length < 2) {
+        throw httpError(400, 'Please choose a valid delivery location before placing the order');
+    }
+    if (!isName(addr.name)) throw httpError(400, 'Please enter a valid name for the delivery');
+    if (!isPhone(addr.phone)) throw httpError(400, 'Please enter a valid 10-digit mobile number');
+    if (addr.address.length < 5) throw httpError(400, 'Please enter your house number, street and area');
 
     // Price + stock hamesha server se (client pe bharosa nahi)
     const products = await Product.find({ _id: { $in: items.map((i) => i.product) }, isActive: true });
@@ -43,7 +62,7 @@ exports.createOrder = asyncHandler(async (req, res) => {
     const order = new Order({
         user: req.user._id,
         items: lines,
-        shippingAddress: a,
+        shippingAddress: addr,
         paymentMethod,
         ...calc(lines),
         status: paymentMethod === 'cod' ? 'Placed' : 'Pending Payment',
@@ -95,3 +114,5 @@ exports.getOrder = asyncHandler(async (req, res) => {
     if (o.user.toString() !== req.user._id.toString() && req.user.role !== 'admin') throw httpError(403, 'Not allowed');
     res.json(o);
 });
+
+

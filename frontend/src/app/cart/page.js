@@ -11,7 +11,7 @@ import { cld } from '@/lib/img';
 import { useCart } from '@/context/CartContext';
 import { useAuth } from '@/context/AuthContext';
 
-const FREE_DELIVERY_THRESHOLD = 999;
+const FREE_DELIVERY_THRESHOLD = 499;
 
 export default function CartPage() {
     const { items, setQty, remove, subtotal, shipping, total } = useCart();
