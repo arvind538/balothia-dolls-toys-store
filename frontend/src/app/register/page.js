@@ -121,7 +121,7 @@ export default function RegisterPage() {
     };
 
     return (
-        <div className="flex min-h-[calc(100vh-120px)] w-full items-center justify-center bg-[#F1F3F6] px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
+        <div className="flex min-h-[calc(100vh-105px)] w-full items-center justify-center bg-[#F1F3F6] px-2 py-4 sm:px-4 sm:py-5 lg:px-5">
             <div className="flex w-full max-w-[920px] flex-col overflow-hidden rounded-lg bg-white shadow-[0_2px_16px_rgba(0,0,0,0.12)] md:min-h-[560px] md:flex-row">
 
                 {/* Left Brand Panel (Responsive for Mobile, Tablet & Desktop) */}

@@ -23,7 +23,7 @@ function Splash() {
         <div className="grid min-h-screen place-items-center bg-white">
             <div className="flex flex-col items-center gap-3">
                 <Snowflake className="h-12 w-12 animate-spin text-blue-600" style={{ animationDuration: '2.5s' }} />
-                <p className="text-sm font-semibold text-[#0b2a5b]">Balothia Refrigeration</p>
+                <p className="text-sm font-semibold text-[#0b2a5b]">Balothia Toys & Dolls</p>
             </div>
         </div>
     );

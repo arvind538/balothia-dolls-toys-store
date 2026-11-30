@@ -17,8 +17,11 @@ const inter = Inter({
 });
 
 export const metadata = {
-  title: 'Balothia Refrigeration – Electronic Toys & Learning Store',
+  title: 'Balothia Toys & Dolls – Electronic Toys & Learning Store',
   description: 'Electronic toys & games for child education. Learn. Play. Grow every day!',
+  icons: {
+    icon: "/icon.png", //top icon toys image add 
+  },
 };
 
 export const viewport = { width: 'device-width', initialScale: 1 };

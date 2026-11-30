@@ -1,5 +1,4 @@
-// Single source of truth for your store details.
-// Update the values here and every policy page and the contact page will update automatically.
+
 export const SITE = {
     name: 'Balothia Toys & Dolls',
     tagline: 'Electronic Toys & Learning Store',

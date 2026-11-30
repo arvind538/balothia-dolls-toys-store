@@ -36,7 +36,7 @@ exports.sendOtpMail = async (to, name, otp) => {
           <p>Hi ${first},</p>
           <p>Password reset ke liye aapka OTP:</p>
           <p style="font-size:34px;letter-spacing:10px;font-weight:bold;color:#1d4ed8;margin:18px 0">${otp}</p>
-          <p style="font-size:13px;color:#64748b">Ye OTP 10 minute tak valid hai. Kisi ko share mat karo. Agar aapne request nahi ki, to is email ko ignore karo.</p>
+          <p style="font-size:13px;color:#64748b">This OPT is valid 10 minutes. Do not share it with anyone. If you did not make this request, please ignore this email.</p>
         </div>
       </div>`,
     });
@@ -86,7 +86,7 @@ exports.sendReplyMail = async ({ to, name, topic, original, reply, adminName, id
         `You can view the full conversation here: ${link}`,
         '',
         `Regards,`,
-        `${adminName || 'Support Team'}, Balothia Refrigeration`,
+        `${adminName || 'Support Team'}, Balothia Toys & Dolls`,
         '',
         '----- Your original message -----',
         original,
@@ -101,7 +101,7 @@ exports.sendReplyMail = async ({ to, name, topic, original, reply, adminName, id
         from: process.env.MAIL_FROM || process.env.SMTP_USER,
         to,
         replyTo: process.env.SUPPORT_EMAIL || process.env.SMTP_USER,
-        subject: `Re: ${topic} - Balothia Refrigeration`,
+        subject: `Re: ${topic} - Balothia Toys & Dolls`,
         text,
         html: `
       <div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden">
@@ -110,7 +110,7 @@ exports.sendReplyMail = async ({ to, name, topic, original, reply, adminName, id
           <p>Hi ${escapeHtml(first)},</p>
           <div style="white-space:pre-wrap;background:#f8fafc;border-left:4px solid #1d4ed8;padding:14px 16px;border-radius:6px">${escapeHtml(reply)}</div>
           <p style="margin:22px 0"><a href="${link}" style="background:#1d4ed8;color:#fff;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:bold;display:inline-block">View conversation</a></p>
-          <p style="font-size:13px;color:#64748b">Regards,<br>${escapeHtml(adminName || 'Support Team')}, Balothia Refrigeration</p>
+          <p style="font-size:13px;color:#64748b">Regards,<br>${escapeHtml(adminName || 'Support Team')}, Balothia Toys & Dolls</p>
           <hr style="border:none;border-top:1px solid #e2e8f0;margin:18px 0">
           <p style="font-size:12px;color:#94a3b8">Your original message (${escapeHtml(topic)}):</p>
           <p style="font-size:13px;color:#64748b;white-space:pre-wrap">${escapeHtml(original)}</p>
