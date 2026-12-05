@@ -634,7 +634,7 @@ export default function Header() {
     const doLogout = () => {
         logout();
         closeAll();
-        router.push('/');
+        router.push('/login');
     };
 
     // Opens the delivery location popup (and closes any open menu first).

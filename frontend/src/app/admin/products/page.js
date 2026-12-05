@@ -1,8 +1,30 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-    Plus, Pencil, Trash2, X, ImagePlus, Loader2, Star, Search, MoreVertical,
-    Copy, Eye, EyeOff, PackageCheck, ArrowDown, Info, ChevronLeft, ChevronRight,
+    Plus,
+    Pencil,
+    Trash2,
+    X,
+    ImagePlus,
+    Loader2,
+    Star,
+    Search,
+    MoreVertical,
+    Copy,
+    Eye,
+    EyeOff,
+    PackageCheck,
+    ArrowDown,
+    Info,
+    ChevronLeft,
+    ChevronRight,
+    Boxes,
+    CheckCircle2,
+    AlertTriangle,
+    PackageX,
+    Sparkles,
+    Tag,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api, inr, uploadImages } from '@/lib/api';
@@ -12,11 +34,24 @@ const AGES = ['0-3', '3-6', '6-9', '9-12', '12+'];
 const MAX_IMAGES = 6;
 const MAX_MB = 5;
 const OK_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
 const EMPTY = {
-    name: '', description: '', category: '', ageGroup: '6-9',
-    price: '', mrp: '', stock: 0, rating: 0, numReviews: 0,
-    images: [], tags: '', isFeatured: false, isBestSeller: false, isActive: true,
+    name: '',
+    description: '',
+    category: '',
+    ageGroup: '6-9',
+    price: '',
+    mrp: '',
+    stock: 0,
+    rating: 0,
+    numReviews: 0,
+    images: [],
+    tags: '',
+    isFeatured: false,
+    isBestSeller: false,
+    isActive: true,
 };
+
 const SORTS = [
     ['newest', 'Newest first'],
     ['sold', 'Best selling'],
@@ -27,23 +62,28 @@ const SORTS = [
     ['name', 'Name: A to Z'],
 ];
 
-/* ---------- Small reusable parts ---------- */
+const inputCls =
+    'w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-[#0b2a5b] focus:ring-2 focus:ring-[#0b2a5b]/15 disabled:bg-slate-50';
 
-function Label({ title, children }) {
+/* ---------------- Small reusable pieces ---------------- */
+
+function Field({ label, hint, children, className = '' }) {
     return (
-        <label className="block text-xs font-semibold text-slate-700">
-            {title}
+        <label className={`block ${className}`}>
+            <span className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">{label}</span>
             {children}
+            {hint && <span className="mt-1 block text-[11px] text-slate-400">{hint}</span>}
         </label>
     );
 }
 
-function Toggle({ checked, onChange, label }) {
+function Toggle({ checked, onChange, label, tone = 'navy' }) {
+    const on = tone === 'emerald' ? 'peer-checked:bg-emerald-600' : 'peer-checked:bg-[#0b2a5b]';
     return (
-        <label className="flex cursor-pointer select-none items-center gap-2.5 text-sm font-medium text-slate-700">
-            <span className="relative inline-flex h-6 w-11 items-center">
+        <label className="flex cursor-pointer select-none items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-slate-300">
+            <span className="relative inline-flex h-6 w-11 shrink-0 items-center">
                 <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="peer sr-only" />
-                <span className="absolute inset-0 rounded-full bg-slate-300 transition-colors duration-200 peer-checked:bg-[#0b2a5b] peer-focus-visible:ring-2 peer-focus-visible:ring-blue-300" />
+                <span className={`absolute inset-0 rounded-full bg-slate-300 transition-colors duration-200 ${on}`} />
                 <span className="absolute left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform duration-200 peer-checked:translate-x-5" />
             </span>
             {label}
@@ -51,49 +91,62 @@ function Toggle({ checked, onChange, label }) {
     );
 }
 
-function Thumb({ src, size = 100, className = '' }) {
+function Thumb({ src, size = 100, className = '', alt = '' }) {
     if (!src) {
-        return <div className={`${className} grid place-items-center bg-slate-100 text-[10px] font-medium text-slate-400`}>No image</div>;
+        return (
+            <div className={`${className} grid place-items-center bg-gradient-to-br from-slate-100 to-slate-50 text-[10px] font-semibold text-slate-400`}>
+                No image
+            </div>
+        );
     }
     return (
         <img
             src={cld(src, size)}
-            alt=""
+            alt={alt}
             loading="lazy"
             className={className}
-            onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = 'https://placehold.co/100?text=No+Image'; }}
+            onError={(e) => {
+                e.currentTarget.onerror = null;
+                e.currentTarget.src = 'https://placehold.co/100?text=No+Image';
+            }}
         />
     );
 }
 
-// Small star display, used for the rating preview and the mobile cards.
-function MiniStars({ value = 0, count = 0 }) {
+// Star display, used for the live preview and the mobile cards.
+function Stars({ value = 0, count = 0, size = 13 }) {
     const v = Math.min(5, Math.max(0, Number(value) || 0));
-    if (v <= 0) return <span className="text-xs text-slate-400">No ratings yet</span>;
+    if (v <= 0) return <span className="text-xs font-medium text-slate-400">No ratings yet</span>;
     return (
         <div className="flex items-center gap-1.5">
             <div className="relative inline-flex">
-                <div className="flex text-slate-300">{[1, 2, 3, 4, 5].map((i) => <Star key={i} size={13} className="shrink-0 fill-current" />)}</div>
+                <div className="flex text-slate-200">
+                    {[1, 2, 3, 4, 5].map((i) => (
+                        <Star key={i} size={size} className="shrink-0 fill-current" />
+                    ))}
+                </div>
                 <div className="absolute inset-y-0 left-0 flex overflow-hidden text-amber-400" style={{ width: `${(v / 5) * 100}%` }}>
-                    {[1, 2, 3, 4, 5].map((i) => <Star key={i} size={13} className="shrink-0 fill-current" />)}
+                    {[1, 2, 3, 4, 5].map((i) => (
+                        <Star key={i} size={size} className="shrink-0 fill-current" />
+                    ))}
                 </div>
             </div>
-            <span className="text-xs font-semibold text-slate-700">{v.toFixed(1)}</span>
-            {count > 0 && <span className="text-xs text-slate-500">({count})</span>}
+            <span className="text-xs font-bold text-slate-700">{v.toFixed(1)}</span>
+            {count > 0 && <span className="text-xs text-slate-400">({count})</span>}
         </div>
     );
 }
 
-// Inline stock editor. Press Enter or click Save.
+// Inline stock editor: Enter or Save to apply.
 function StockCell({ p, onSaved }) {
     const [v, setV] = useState(p.stock);
     const [saving, setSaving] = useState(false);
     useEffect(() => setV(p.stock), [p.stock]);
-    const dirty = Number(v) !== p.stock;
+    const dirty = Number(v) !== p.stock && v !== '';
 
     const save = async () => {
         if (!dirty || saving) return;
-        if (v === '' || Number(v) < 0) return toast.error('Please enter a valid stock quantity');
+        if (Number(v) < 0) return toast.error('Stock 0 ya usse zyada hona chahiye');
         setSaving(true);
         try {
             await api(`/admin/products/${p._id}/stock`, { method: 'PATCH', body: { stock: Number(v) } });
@@ -106,24 +159,41 @@ function StockCell({ p, onSaved }) {
         }
     };
 
+    const tone =
+        p.stock === 0
+            ? 'border-rose-300 bg-rose-50 text-rose-700'
+            : p.stock <= 5
+                ? 'border-amber-300 bg-amber-50 text-amber-700'
+                : 'border-slate-200 bg-white text-slate-800';
+
     return (
         <div className="flex items-center gap-1.5">
             <input
-                type="number" min="0" value={v} aria-label="Stock"
+                type="number"
+                min="0"
+                value={v}
+                aria-label="Stock"
                 onChange={(e) => setV(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && save()}
-                className={`input !w-20 !py-1.5 text-center font-medium ${p.stock <= 5 ? 'border-red-400 bg-red-50/40 text-red-700' : ''}`}
+                className={`h-9 w-20 rounded-lg border px-2 text-center text-sm font-bold outline-none transition focus:ring-2 focus:ring-[#0b2a5b]/15 ${tone}`}
             />
-            {dirty && (
-                <button onClick={save} disabled={saving} className="rounded-lg bg-[#0b2a5b] px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-blue-900 disabled:opacity-50">
-                    {saving ? <Loader2 size={14} className="animate-spin" /> : 'Save'}
+            <div
+                className={`overflow-hidden transition-all duration-200 ${dirty ? 'w-16 opacity-100' : 'w-0 opacity-0'}`}
+            >
+                <button
+                    type="button"
+                    onClick={save}
+                    disabled={saving}
+                    className="h-9 w-16 rounded-lg bg-[#0b2a5b] text-xs font-bold text-white transition hover:bg-blue-900 disabled:opacity-50"
+                >
+                    {saving ? <Loader2 size={14} className="mx-auto animate-spin" /> : 'Save'}
                 </button>
-            )}
+            </div>
         </div>
     );
 }
 
-// Inline rating editor. The admin decides the rating of each product (0 to 5).
+// Inline rating editor (admin controlled, 0 to 5).
 function RatingCell({ p, onSaved }) {
     const [v, setV] = useState(String(p.rating ?? 0));
     const [saving, setSaving] = useState(false);
@@ -137,8 +207,8 @@ function RatingCell({ p, onSaved }) {
         if (!dirty || saving) return;
         setSaving(true);
         try {
-            await api(`/products/${p._id}`, { method: 'PUT', body: { rating: num } });
-            toast.success(num > 0 ? `Rating set to ${num.toFixed(1)}` : 'Rating cleared');
+            await api(`/products/${p._id}`, { method: 'PUT', body: { rating: Math.round(num * 10) / 10 } });
+            toast.success(num > 0 ? `Rating ${num.toFixed(1)} set ki` : 'Rating hata di');
             onSaved();
         } catch (e) {
             toast.error(e.message);
@@ -150,17 +220,28 @@ function RatingCell({ p, onSaved }) {
     return (
         <div className="flex items-center gap-1.5">
             <input
-                type="number" min="0" max="5" step="0.1" value={v} aria-label="Rating (0 to 5)"
+                type="number"
+                min="0"
+                max="5"
+                step="0.1"
+                value={v}
+                aria-label="Rating (0 to 5)"
                 onChange={(e) => setV(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && save()}
-                title="0 means no rating yet. The maximum is 5."
-                className={`input !w-[76px] !py-1.5 text-center font-medium ${v !== '' && !valid ? 'border-red-400' : ''}`}
+                title="0 matlab abhi koi rating nahi. Maximum 5."
+                className={`h-9 w-20 rounded-lg border px-2 text-center text-sm font-bold outline-none transition focus:ring-2 focus:ring-[#0b2a5b]/15 ${v !== '' && !valid ? 'border-rose-400 bg-rose-50 text-rose-700' : 'border-slate-200 bg-white text-slate-800'
+                    }`}
             />
-            {dirty && (
-                <button onClick={save} disabled={saving} className="rounded-lg bg-[#0b2a5b] px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-blue-900 disabled:opacity-50">
-                    {saving ? <Loader2 size={14} className="animate-spin" /> : 'Save'}
+            <div className={`overflow-hidden transition-all duration-200 ${dirty ? 'w-16 opacity-100' : 'w-0 opacity-0'}`}>
+                <button
+                    type="button"
+                    onClick={save}
+                    disabled={saving}
+                    className="h-9 w-16 rounded-lg bg-[#0b2a5b] text-xs font-bold text-white transition hover:bg-blue-900 disabled:opacity-50"
+                >
+                    {saving ? <Loader2 size={14} className="mx-auto animate-spin" /> : 'Save'}
                 </button>
-            )}
+            </div>
         </div>
     );
 }
@@ -168,17 +249,21 @@ function RatingCell({ p, onSaved }) {
 function StatusPill({ p, onToggle }) {
     return (
         <button
+            type="button"
             onClick={() => onToggle(p)}
-            title={p.isActive ? 'Click to hide this product' : 'Click to make this product visible'}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition hover:brightness-95 ${p.isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}`}
+            title={p.isActive ? 'Store se hide karne ke liye click karo' : 'Store me dikhane ke liye click karo'}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ring-1 transition active:scale-95 ${p.isActive
+                ? 'bg-emerald-50 text-emerald-700 ring-emerald-200 hover:bg-emerald-100'
+                : 'bg-slate-100 text-slate-600 ring-slate-200 hover:bg-slate-200'
+                }`}
         >
-            <span className={`h-1.5 w-1.5 rounded-full ${p.isActive ? 'bg-emerald-500' : 'bg-slate-500'}`} />
+            <span className={`h-1.5 w-1.5 rounded-full ${p.isActive ? 'bg-emerald-500' : 'bg-slate-400'}`} />
             {p.isActive ? 'Active' : 'Hidden'}
         </button>
     );
 }
 
-/* ---------- Three-dot menu (fixed position: it is never cut off by the table) ---------- */
+/* ---------------- Row menu (fixed position, never clipped) ---------------- */
 
 function RowMenu({ p, onEdit, onDuplicate, onToggleActive, onDelete }) {
     const [pos, setPos] = useState(null);
@@ -190,7 +275,7 @@ function RowMenu({ p, onEdit, onDuplicate, onToggleActive, onDelete }) {
     const toggle = () => {
         if (open) return close();
         const r = btnRef.current.getBoundingClientRect();
-        const openUp = window.innerHeight - r.bottom < 230; // open upwards when there is little room below
+        const openUp = window.innerHeight - r.bottom < 240;
         setPos({
             right: Math.max(8, window.innerWidth - r.right),
             top: openUp ? undefined : r.bottom + 6,
@@ -199,7 +284,7 @@ function RowMenu({ p, onEdit, onDuplicate, onToggleActive, onDelete }) {
     };
 
     useEffect(() => {
-        if (!open) return;
+        if (!open) return undefined;
         const down = (e) => {
             if (!menuRef.current?.contains(e.target) && !btnRef.current?.contains(e.target)) close();
         };
@@ -216,7 +301,7 @@ function RowMenu({ p, onEdit, onDuplicate, onToggleActive, onDelete }) {
         };
     }, [open, close]);
 
-    const item = 'flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm transition';
+    const item = 'flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm font-medium transition';
 
     return (
         <>
@@ -226,7 +311,8 @@ function RowMenu({ p, onEdit, onDuplicate, onToggleActive, onDelete }) {
                 onClick={toggle}
                 aria-label="Product actions"
                 aria-expanded={open}
-                className={`rounded-lg p-2 transition ${open ? 'bg-slate-200 text-slate-900' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'}`}
+                className={`rounded-lg p-2 transition active:scale-95 ${open ? 'bg-slate-200 text-slate-900' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'
+                    }`}
             >
                 <MoreVertical size={18} />
             </button>
@@ -234,22 +320,25 @@ function RowMenu({ p, onEdit, onDuplicate, onToggleActive, onDelete }) {
             {open && (
                 <div
                     ref={menuRef}
+                    role="menu"
                     style={{ position: 'fixed', right: pos.right, top: pos.top, bottom: pos.bottom }}
-                    className="anim-fade z-50 w-52 overflow-hidden rounded-xl border border-slate-200 bg-white py-1.5 shadow-xl"
+                    className="anim-fade z-50 w-56 overflow-hidden rounded-xl border border-slate-200 bg-white py-1.5 shadow-2xl ring-1 ring-black/5"
                 >
-                    <button type="button" onClick={() => { close(); onEdit(p); }} className={`${item} text-slate-700 hover:bg-blue-50 hover:text-blue-700`}>
+                    <button type="button" role="menuitem" onClick={() => { close(); onEdit(p); }} className={`${item} text-slate-700 hover:bg-blue-50 hover:text-blue-700`}>
                         <Pencil size={15} className="text-blue-600" /> Edit product
                     </button>
-                    <button type="button" onClick={() => { close(); onDuplicate(p); }} className={`${item} text-slate-700 hover:bg-slate-50`}>
+                    <button type="button" role="menuitem" onClick={() => { close(); onDuplicate(p); }} className={`${item} text-slate-700 hover:bg-slate-50`}>
                         <Copy size={15} className="text-slate-500" /> Duplicate
                     </button>
-                    <button type="button" onClick={() => { close(); onToggleActive(p); }} className={`${item} text-slate-700 hover:bg-slate-50`}>
-                        {p.isActive
-                            ? <><EyeOff size={15} className="text-amber-600" /> Hide from the store</>
-                            : <><Eye size={15} className="text-emerald-600" /> Show in the store</>}
+                    <button type="button" role="menuitem" onClick={() => { close(); onToggleActive(p); }} className={`${item} text-slate-700 hover:bg-slate-50`}>
+                        {p.isActive ? (
+                            <><EyeOff size={15} className="text-amber-600" /> Store se hide karo</>
+                        ) : (
+                            <><Eye size={15} className="text-emerald-600" /> Store me dikhao</>
+                        )}
                     </button>
-                    <div className="my-1 border-t" />
-                    <button type="button" onClick={() => { close(); onDelete(p); }} className={`${item} font-semibold text-red-600 hover:bg-red-50`}>
+                    <div className="my-1 border-t border-slate-100" />
+                    <button type="button" role="menuitem" onClick={() => { close(); onDelete(p); }} className={`${item} text-rose-600 hover:bg-rose-50`}>
                         <Trash2 size={15} /> Delete product
                     </button>
                 </div>
@@ -258,7 +347,7 @@ function RowMenu({ p, onEdit, onDuplicate, onToggleActive, onDelete }) {
     );
 }
 
-/* ---------- Image upload (Cloudinary) ---------- */
+/* ---------------- Image picker ---------------- */
 
 function ImagePicker({ images, setImages, onBusy }) {
     const [uploading, setUploading] = useState(0);
@@ -266,19 +355,27 @@ function ImagePicker({ images, setImages, onBusy }) {
     const [url, setUrl] = useState('');
     const inputRef = useRef(null);
 
-    useEffect(() => { onBusy?.(uploading > 0); }, [uploading, onBusy]);
+    useEffect(() => {
+        onBusy?.(uploading > 0);
+    }, [uploading, onBusy]);
 
     const handleFiles = async (list) => {
         const files = [...list];
         if (!files.length) return;
         const room = MAX_IMAGES - images.length;
-        if (room <= 0) return toast.error(`You can add up to ${MAX_IMAGES} images`);
-        if (files.length > room) toast(`Only ${room} more image(s) can be added (maximum ${MAX_IMAGES})`);
+        if (room <= 0) return toast.error(`Maximum ${MAX_IMAGES} images add kar sakte ho`);
+        if (files.length > room) toast(`Sirf ${room} aur image add ho sakti hai`);
 
         const valid = [];
         for (const f of files.slice(0, room)) {
-            if (!OK_TYPES.includes(f.type)) { toast.error(`${f.name}: only JPG, PNG or WEBP is allowed`); continue; }
-            if (f.size > MAX_MB * 1024 * 1024) { toast.error(`${f.name}: the file is larger than ${MAX_MB}MB`); continue; }
+            if (!OK_TYPES.includes(f.type)) {
+                toast.error(`${f.name}: sirf JPG, PNG ya WEBP allowed hai`);
+                continue;
+            }
+            if (f.size > MAX_MB * 1024 * 1024) {
+                toast.error(`${f.name}: ${MAX_MB}MB se badi hai`);
+                continue;
+            }
             valid.push(f);
         }
         if (!valid.length) return;
@@ -287,7 +384,7 @@ function ImagePicker({ images, setImages, onBusy }) {
         try {
             const { urls } = await uploadImages(valid);
             setImages((prev) => [...prev, ...urls].slice(0, MAX_IMAGES));
-            toast.success(`${urls.length} image(s) uploaded`);
+            toast.success(`${urls.length} image upload ho gayi`);
         } catch (err) {
             toast.error(err.message);
         } finally {
@@ -297,79 +394,145 @@ function ImagePicker({ images, setImages, onBusy }) {
 
     const addUrl = () => {
         const u = url.trim();
-        if (!/^https?:\/\//i.test(u)) return toast.error('Please enter a valid image URL (starting with http or https)');
-        if (images.length >= MAX_IMAGES) return toast.error(`You can add up to ${MAX_IMAGES} images`);
+        if (!/^https?:\/\/\S+$/i.test(u)) return toast.error('Valid URL daalo (http ya https se shuru)');
+        if (images.length >= MAX_IMAGES) return toast.error(`Maximum ${MAX_IMAGES} images`);
         setImages((prev) => [...prev, u]);
         setUrl('');
     };
+
     const remove = (i) => setImages((prev) => prev.filter((_, k) => k !== i));
     const makeMain = (i) => setImages((prev) => [prev[i], ...prev.filter((_, k) => k !== i)]);
     const canAdd = images.length + uploading < MAX_IMAGES;
 
     return (
         <div>
-            <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-slate-700">
-                <span>Product images (the first image is the main one)</span>
-                <span className="text-slate-400">{images.length}/{MAX_IMAGES}</span>
+            <div className="mb-2 flex items-center justify-between">
+                <span className="text-xs font-bold uppercase tracking-wide text-slate-500">Product images</span>
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-500">
+                    {images.length}/{MAX_IMAGES}
+                </span>
             </div>
 
             <div
-                onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
+                onDragOver={(e) => {
+                    e.preventDefault();
+                    setDrag(true);
+                }}
                 onDragLeave={() => setDrag(false)}
-                onDrop={(e) => { e.preventDefault(); setDrag(false); handleFiles(e.dataTransfer.files); }}
-                className={`rounded-xl border-2 border-dashed p-3.5 transition ${drag ? 'border-blue-600 bg-blue-50' : 'border-slate-200 bg-slate-50/50'}`}
+                onDrop={(e) => {
+                    e.preventDefault();
+                    setDrag(false);
+                    handleFiles(e.dataTransfer.files);
+                }}
+                className={`rounded-2xl border-2 border-dashed p-3 transition-all duration-200 sm:p-4 ${drag ? 'scale-[1.01] border-[#0b2a5b] bg-blue-50' : 'border-slate-200 bg-slate-50/60'
+                    }`}
             >
                 <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
                     {images.map((src, i) => (
-                        <div key={src + i} className="group relative aspect-square overflow-hidden rounded-lg border bg-white shadow-sm transition hover:shadow-md">
+                        <div
+                            key={`${src}-${i}`}
+                            className="group relative aspect-square overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition duration-200 hover:shadow-md"
+                        >
                             <Thumb src={src} size={200} className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
-                            {i === 0 && <span className="absolute left-1.5 top-1.5 rounded bg-[#0b2a5b] px-1.5 py-0.5 text-[10px] font-bold text-white shadow">MAIN</span>}
-                            <div className="absolute inset-0 flex items-end justify-between bg-gradient-to-t from-black/60 to-transparent p-1.5 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100">
+                            {i === 0 && (
+                                <span className="absolute left-1.5 top-1.5 rounded-md bg-[#0b2a5b] px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-white shadow">
+                                    Main
+                                </span>
+                            )}
+                            <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/70 to-transparent p-1.5 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100">
                                 {i !== 0 ? (
-                                    <button type="button" onClick={() => makeMain(i)} title="Make this the main image" aria-label="Make main image" className="rounded-full bg-white/95 p-1.5 text-amber-600 shadow transition hover:bg-white"><Star size={14} /></button>
-                                ) : <span />}
-                                <button type="button" onClick={() => remove(i)} title="Remove image" aria-label="Remove image" className="rounded-full bg-white/95 p-1.5 text-red-600 shadow transition hover:bg-white"><X size={14} /></button>
+                                    <button
+                                        type="button"
+                                        onClick={() => makeMain(i)}
+                                        title="Main image banao"
+                                        aria-label="Make main image"
+                                        className="grid h-7 w-7 place-items-center rounded-full bg-white/95 text-amber-500 shadow transition hover:scale-110"
+                                    >
+                                        <Star size={13} className="fill-current" />
+                                    </button>
+                                ) : (
+                                    <span />
+                                )}
+                                <button
+                                    type="button"
+                                    onClick={() => remove(i)}
+                                    title="Image hatao"
+                                    aria-label="Remove image"
+                                    className="grid h-7 w-7 place-items-center rounded-full bg-white/95 text-rose-600 shadow transition hover:scale-110"
+                                >
+                                    <X size={14} />
+                                </button>
                             </div>
                         </div>
                     ))}
 
                     {Array.from({ length: uploading }).map((_, i) => (
-                        <div key={`up${i}`} className="grid aspect-square animate-pulse place-items-center rounded-lg bg-slate-100 text-slate-400"><Loader2 className="animate-spin" /></div>
+                        <div key={`up-${i}`} className="grid aspect-square animate-pulse place-items-center rounded-xl bg-slate-200/70 text-slate-500">
+                            <Loader2 className="animate-spin" size={20} />
+                        </div>
                     ))}
 
                     {canAdd && (
                         <button
                             type="button"
                             onClick={() => inputRef.current?.click()}
-                            className="grid aspect-square place-items-center rounded-lg border border-dashed border-slate-300 bg-white text-center text-xs font-medium text-slate-500 transition hover:border-blue-600 hover:bg-blue-50 hover:text-blue-700"
+                            className="group grid aspect-square place-items-center rounded-xl border-2 border-dashed border-slate-300 bg-white text-center text-xs font-semibold text-slate-500 transition hover:border-[#0b2a5b] hover:bg-blue-50/60 hover:text-[#0b2a5b]"
                         >
-                            <span><ImagePlus className="mx-auto mb-1" size={22} />Upload</span>
+                            <span>
+                                <ImagePlus className="mx-auto mb-1 transition group-hover:scale-110" size={22} />
+                                Upload
+                            </span>
                         </button>
                     )}
                 </div>
-                <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => { handleFiles(e.target.files); e.target.value = ''; }} />
-                <p className="mt-2.5 text-center text-[11px] text-slate-400">Drag and drop, or click to upload · JPG, PNG, WEBP · up to {MAX_MB}MB each</p>
+
+                <input
+                    ref={inputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    multiple
+                    hidden
+                    onChange={(e) => {
+                        handleFiles(e.target.files);
+                        e.target.value = '';
+                    }}
+                />
+                <p className="mt-3 text-center text-[11px] text-slate-400">
+                    Drag and drop or click
+                    · JPG, PNG, WEBP · har image {MAX_MB}MB tak
+                </p>
             </div>
 
             <div className="mt-2.5 flex gap-2">
                 <input
                     value={url}
                     onChange={(e) => setUrl(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addUrl(); } }}
-                    placeholder="Or paste an image URL"
-                    className="input !py-2 text-xs"
+                    onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                            e.preventDefault();
+                            addUrl();
+                        }
+                    }}
+                    placeholder="Ya image ka URL paste karo"
+                    className={`${inputCls} py-2 text-xs`}
                 />
-                <button type="button" onClick={addUrl} className="btn-outline whitespace-nowrap !py-2 text-xs">Add URL</button>
+                <button
+                    type="button"
+                    onClick={addUrl}
+                    className="whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50 active:scale-95"
+                >
+                    Add URL
+                </button>
             </div>
         </div>
     );
 }
 
-/* ---------- Add / edit popup (a bottom sheet on mobile, a centred dialog on larger screens) ---------- */
+/* ---------------- Add / Edit popup ---------------- */
 
 function ProductFormModal({ initial, duplicate, cats, onClose, onSaved }) {
     const isEdit = Boolean(initial?._id);
-    const [f, setF] = useState(
+    const [f, setF] = useState(() =>
         initial
             ? {
                 ...EMPTY,
@@ -384,19 +547,35 @@ function ProductFormModal({ initial, duplicate, cats, onClose, onSaved }) {
     );
     const [saving, setSaving] = useState(false);
     const [uploading, setUploading] = useState(false);
+    const [visible, setVisible] = useState(false);
 
     const set = (k, v) => setF((s) => ({ ...s, [k]: v }));
-    const setImages = (fn) => setF((s) => ({ ...s, images: typeof fn === 'function' ? fn(s.images) : fn }));
+    const setImages = useCallback(
+        (fn) => setF((s) => ({ ...s, images: typeof fn === 'function' ? fn(s.images) : fn })),
+        []
+    );
+
+    // Opens with a smooth animation, closes the same way.
+    useEffect(() => {
+        const raf = requestAnimationFrame(() => setVisible(true));
+        return () => cancelAnimationFrame(raf);
+    }, []);
+
+    const handleClose = useCallback(() => {
+        setVisible(false);
+        setTimeout(onClose, 180);
+    }, [onClose]);
 
     useEffect(() => {
-        const onKey = (e) => e.key === 'Escape' && onClose();
+        const onKey = (e) => e.key === 'Escape' && !saving && handleClose();
         document.addEventListener('keydown', onKey);
+        const prev = document.body.style.overflow;
         document.body.style.overflow = 'hidden';
         return () => {
             document.removeEventListener('keydown', onKey);
-            document.body.style.overflow = '';
+            document.body.style.overflow = prev;
         };
-    }, [onClose]);
+    }, [handleClose, saving]);
 
     const price = Number(f.price) || 0;
     const mrp = Number(f.mrp) || 0;
@@ -406,11 +585,11 @@ function ProductFormModal({ initial, duplicate, cats, onClose, onSaved }) {
 
     const submit = async (e) => {
         e.preventDefault();
-        if (uploading) return toast('Please wait until the images finish uploading');
-        if (!f.images.length) return toast.error('Please add at least one product image');
-        if (price <= 0) return toast.error('The selling price must be greater than 0');
-        if (mrp && mrp < price) return toast.error('The MRP cannot be lower than the selling price');
-        if (ratingNum < 0 || ratingNum > 5) return toast.error('The rating must be between 0 and 5');
+        if (uploading) return toast('Images upload ho rahi hain, thoda ruko');
+        if (!f.images.length) return toast.error('Kam se kam ek product image add karo');
+        if (price <= 0) return toast.error('Selling price 0 se zyada honi chahiye');
+        if (mrp && mrp < price) return toast.error('MRP selling price se kam nahi ho sakta');
+        if (ratingNum < 0 || ratingNum > 5) return toast.error('Rating 0 se 5 ke beech honi chahiye');
 
         const body = {
             ...f,
@@ -419,7 +598,10 @@ function ProductFormModal({ initial, duplicate, cats, onClose, onSaved }) {
             stock: Number(f.stock) || 0,
             rating: Math.round(ratingNum * 10) / 10,
             numReviews: countNum,
-            tags: f.tags.split(',').map((s) => s.trim()).filter(Boolean),
+            tags: f.tags
+                .split(',')
+                .map((s) => s.trim())
+                .filter(Boolean),
         };
         delete body._id;
 
@@ -427,9 +609,9 @@ function ProductFormModal({ initial, duplicate, cats, onClose, onSaved }) {
         try {
             if (isEdit) await api(`/products/${initial._id}`, { method: 'PUT', body });
             else await api('/products', { method: 'POST', body });
-            toast.success(isEdit ? 'Product updated' : 'Product added');
+            toast.success(isEdit ? 'Product update ho gaya' : 'Product add ho gaya');
             onSaved();
-            onClose();
+            handleClose();
         } catch (err) {
             toast.error(err.message);
         } finally {
@@ -437,103 +619,204 @@ function ProductFormModal({ initial, duplicate, cats, onClose, onSaved }) {
         }
     };
 
+    const title = isEdit ? 'Edit product' : duplicate ? 'Duplicate product' : 'Add Product.';
+    const subtitle = isEdit
+        ? 'Details, pricing, stock aur rating updated'
+        : duplicate
+            ? 'This copy will be created as a hidden draft.'
+            : 'Fill in the details and publish the product to the store.';
+
     return (
         <div
-            className="anim-fade fixed inset-0 z-50 flex items-end justify-center bg-slate-900/60 backdrop-blur-sm sm:items-center sm:p-6"
-            onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
+            className={`fixed inset-0 z-50 flex items-end justify-center bg-slate-950/55 p-0 backdrop-blur-sm transition-opacity duration-200 sm:items-center sm:p-5 ${visible ? 'opacity-100' : 'opacity-0'
+                }`}
+            onMouseDown={(e) => {
+                if (e.target === e.currentTarget && !saving) handleClose();
+            }}
         >
-            <form onSubmit={submit} className="anim-pop flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl">
-                {/* Header */}
-                <div className="flex items-center justify-between border-b bg-slate-50 px-5 py-4 sm:px-6">
-                    <div>
-                        <h2 className="text-lg font-extrabold text-[#0b2a5b]">{isEdit ? 'Edit product' : duplicate ? 'Duplicate product' : 'Add a new product'}</h2>
-                        <p className="text-xs text-slate-500">{isEdit ? 'Update the details, pricing and stock' : 'Fill in the details below to publish a product'}</p>
-                    </div>
-                    <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-200 hover:text-slate-700"><X size={20} /></button>
+            <form
+                onSubmit={submit}
+                noValidate
+                className={`flex max-h-[94dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl ring-1 ring-black/5 transition-all duration-200 ease-out sm:max-h-[90vh] sm:rounded-2xl ${visible ? 'translate-y-0 scale-100 opacity-100' : 'translate-y-8 scale-[0.97] opacity-0 sm:translate-y-2'
+                    }`}
+            >
+                {/* Mobile drag handle */}
+                <div className="flex justify-center pt-2 sm:hidden">
+                    <span className="h-1.5 w-10 rounded-full bg-slate-300" />
                 </div>
 
-                {/* Scrollable body */}
-                <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5 sm:px-6">
+                {/* Header */}
+                <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-100 bg-gradient-to-r from-slate-50 to-blue-50/40 px-5 py-4 sm:px-6">
+                    <div className="min-w-0">
+                        <h2 className="truncate text-lg font-extrabold tracking-tight text-[#0b2a5b]">{title}</h2>
+                        <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={handleClose}
+                        aria-label="Close"
+                        className="shrink-0 rounded-xl border border-slate-200 bg-white p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 active:scale-95"
+                    >
+                        <X size={18} />
+                    </button>
+                </div>
+
+                {/* Body */}
+                <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-5 sm:px-6">
                     {duplicate && (
-                        <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
-                            This is a copy. It starts as hidden, with no rating and no best-seller tag. Turn on &quot;Visible in the store&quot; when it is ready.
+                        <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-800">
+                            <Sparkles size={15} className="mt-0.5 shrink-0" />
+                            <span>
+                                This is a copy. It will start in a hidden state, without any ratings or 'best-seller' tags. Once it is ready, enable the "Visible in store" option.
+                            </span>
                         </div>
                     )}
 
                     <ImagePicker images={f.images} setImages={setImages} onBusy={setUploading} />
 
-                    <Label title="Product name *">
-                        <input required placeholder="For example, Remote Control Racing Car" value={f.name} onChange={(e) => set('name', e.target.value)} className="input mt-1.5" />
-                    </Label>
+                    <Field label="Product name *">
+                        <input
+                            required
+                            placeholder="For example: Remote Control Racing Car"
+                            value={f.name}
+                            onChange={(e) => set('name', e.target.value)}
+                            className={`${inputCls} mt-0`}
+                        />
+                    </Field>
 
-                    <Label title="Description">
-                        <textarea rows={3} placeholder="Describe the key features, material and safety information" value={f.description} onChange={(e) => set('description', e.target.value)} className="input mt-1.5 resize-none" />
-                    </Label>
+                    <Field label="Description">
+                        <textarea
+                            rows={3}
+                            placeholder="Key features, material aur safety information likho"
+                            value={f.description}
+                            onChange={(e) => set('description', e.target.value)}
+                            className={`${inputCls} resize-none`}
+                        />
+                    </Field>
 
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <Label title="Category *">
-                            <select required value={f.category} onChange={(e) => set('category', e.target.value)} className="input mt-1.5">
-                                {cats.map((c) => <option key={c._id} value={c._id}>{c.name}</option>)}
+                        <Field label="Category *">
+                            <select required value={f.category} onChange={(e) => set('category', e.target.value)} className={inputCls}>
+                                {cats.map((c) => (
+                                    <option key={c._id} value={c._id}>
+                                        {c.name}
+                                    </option>
+                                ))}
                             </select>
-                        </Label>
-                        <Label title="Age group">
-                            <select value={f.ageGroup} onChange={(e) => set('ageGroup', e.target.value)} className="input mt-1.5">
-                                {AGES.map((a) => <option key={a} value={a}>{a} years</option>)}
+                        </Field>
+                        <Field label="Age group">
+                            <select value={f.ageGroup} onChange={(e) => set('ageGroup', e.target.value)} className={inputCls}>
+                                {AGES.map((a) => (
+                                    <option key={a} value={a}>
+                                        {a} years
+                                    </option>
+                                ))}
                             </select>
-                        </Label>
-                        <Label title="Selling price (₹) *">
-                            <input required type="number" min="1" placeholder="499" value={f.price} onChange={(e) => set('price', e.target.value)} className="input mt-1.5" />
-                        </Label>
-                        <Label title="MRP (₹)">
-                            <input type="number" min="0" placeholder="799" value={f.mrp} onChange={(e) => set('mrp', e.target.value)} className="input mt-1.5" />
-                        </Label>
-                        <Label title="Stock quantity *">
-                            <input required type="number" min="0" value={f.stock} onChange={(e) => set('stock', e.target.value)} className="input mt-1.5" />
-                        </Label>
-                        <Label title="Search tags (comma separated)">
-                            <input placeholder="car, remote, gift, boys" value={f.tags} onChange={(e) => set('tags', e.target.value)} className="input mt-1.5" />
-                        </Label>
+                        </Field>
+                        <Field label="Selling price (₹) *">
+                            <input
+                                required
+                                type="number"
+                                min="1"
+                                placeholder="499"
+                                value={f.price}
+                                onChange={(e) => set('price', e.target.value)}
+                                className={inputCls}
+                            />
+                        </Field>
+                        <Field label="MRP (₹)" hint={discount > 0 ? `${discount}% OFF badge dikhega` : 'Optional, original price'}>
+                            <input
+                                type="number"
+                                min="0"
+                                placeholder="799"
+                                value={f.mrp}
+                                onChange={(e) => set('mrp', e.target.value)}
+                                className={inputCls}
+                            />
+                        </Field>
+                        <Field label="Stock quantity *">
+                            <input
+                                required
+                                type="number"
+                                min="0"
+                                value={f.stock}
+                                onChange={(e) => set('stock', e.target.value)}
+                                className={inputCls}
+                            />
+                        </Field>
+                        <Field label="Search tags" hint="Comma se alag karo">
+                            <input
+                                placeholder="car, remote, gift, boys"
+                                value={f.tags}
+                                onChange={(e) => set('tags', e.target.value)}
+                                className={inputCls}
+                            />
+                        </Field>
                     </div>
 
-                    {discount > 0 && (
-                        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">
-                            Customers will see a {discount}% OFF badge on this product.
+                    {/* Store rating (admin controlled) with live preview */}
+                    <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 to-white p-4">
+                        <div className="flex items-center gap-2">
+                            <Star size={16} className="fill-current text-amber-400" />
+                            <p className="text-sm font-extrabold text-slate-800">Store rating</p>
                         </div>
-                    )}
-
-                    {/* Store rating: decided by the admin */}
-                    <div className="rounded-xl border bg-slate-50 p-3.5">
-                        <p className="text-sm font-bold text-slate-800">Store rating</p>
-                        <div className="mt-2 grid grid-cols-2 gap-3">
-                            <Label title="Rating (0 to 5)">
-                                <input type="number" min="0" max="5" step="0.1" value={f.rating} onChange={(e) => set('rating', e.target.value)} className="input mt-1.5 bg-white" />
-                            </Label>
-                            <Label title="Number of ratings (optional)">
-                                <input type="number" min="0" step="1" value={f.numReviews} onChange={(e) => set('numReviews', e.target.value)} className="input mt-1.5 bg-white" />
-                            </Label>
+                        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <Field label="Rating (0 se 5)">
+                                <input
+                                    type="number"
+                                    min="0"
+                                    max="5"
+                                    step="0.1"
+                                    value={f.rating}
+                                    onChange={(e) => set('rating', e.target.value)}
+                                    className={inputCls}
+                                />
+                            </Field>
+                            <Field label="Ratings ki sankhya (optional)">
+                                <input
+                                    type="number"
+                                    min="0"
+                                    step="1"
+                                    value={f.numReviews}
+                                    onChange={(e) => set('numReviews', e.target.value)}
+                                    className={inputCls}
+                                />
+                            </Field>
                         </div>
-                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2">
-                            <span className="text-xs text-slate-500">Customers will see:</span>
-                            <MiniStars value={ratingNum} count={countNum} />
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3.5 py-2.5 ring-1 ring-slate-200">
+                            <span className="text-xs font-semibold text-slate-500">Customer ko aisa dikhega:</span>
+                            <Stars value={ratingNum} count={countNum} />
                         </div>
-                        <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
-                            Enter 0 to show &quot;No ratings yet&quot;. Fill in &quot;Number of ratings&quot; only if you have that many real customer ratings.
+                        <p className="mt-2 text-[11px] leading-relaxed text-slate-400">
+                            0 daalo to &quot;No ratings yet&quot; dikhega. Ratings ki sankhya tabhi bharo jab sach me utni ratings ho.
                         </p>
                     </div>
 
-                    <div className="flex flex-wrap gap-x-6 gap-y-3 rounded-xl border bg-slate-50/70 p-3.5">
+                    {/* Flags */}
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                         <Toggle checked={!!f.isBestSeller} onChange={(v) => set('isBestSeller', v)} label="Best seller" />
                         <Toggle checked={!!f.isFeatured} onChange={(v) => set('isFeatured', v)} label="Featured" />
-                        <Toggle checked={!!f.isActive} onChange={(v) => set('isActive', v)} label="Visible in the store" />
+                        <Toggle checked={!!f.isActive} onChange={(v) => set('isActive', v)} label="Store me visible" tone="emerald" />
                     </div>
                 </div>
 
                 {/* Footer */}
-                <div className="flex items-center justify-end gap-3 border-t bg-slate-50 px-5 py-4 sm:px-6">
-                    <button type="button" onClick={onClose} className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">Cancel</button>
-                    <button type="submit" disabled={saving || uploading} className="flex items-center gap-2 rounded-xl bg-[#0b2a5b] px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-900 disabled:opacity-50">
-                        {saving && <Loader2 size={16} className="animate-spin" />}
-                        {saving ? 'Saving…' : uploading ? 'Uploading images…' : isEdit ? 'Update product' : 'Save product'}
+                <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-slate-100 bg-slate-50/70 px-5 py-3.5 sm:px-6">
+                    <button
+                        type="button"
+                        onClick={handleClose}
+                        disabled={saving}
+                        className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-50 active:scale-95 disabled:opacity-50"
+                    >
+                        Cancel
+                    </button>
+                    <button
+                        type="submit"
+                        disabled={saving || uploading}
+                        className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#0b2a5b] to-blue-700 px-5 py-2.5 text-sm font-bold text-white shadow-md transition hover:shadow-lg active:scale-95 disabled:opacity-60"
+                    >
+                        {saving ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
+                        {saving ? 'Saving…' : uploading ? 'Images upload ho rahi hain…' : isEdit ? 'Update product' : 'Save product'}
                     </button>
                 </div>
             </form>
@@ -541,7 +824,7 @@ function ProductFormModal({ initial, duplicate, cats, onClose, onSaved }) {
     );
 }
 
-/* ---------- Main page ---------- */
+/* ---------------- Main page ---------------- */
 
 export default function AdminProducts() {
     const [data, setData] = useState({ items: [], pages: 1, total: 0 });
@@ -550,7 +833,7 @@ export default function AdminProducts() {
     const [page, setPage] = useState(1);
     const [loading, setLoading] = useState(true);
     const [ready, setReady] = useState(false);
-    const [modal, setModal] = useState(null); // null | { initial, duplicate }
+    const [modal, setModal] = useState(null);
     const closeModal = useCallback(() => setModal(null), []);
 
     const setFilter = (key, value) => {
@@ -558,7 +841,7 @@ export default function AdminProducts() {
         setPage(1);
     };
 
-    // When a link from the dashboard opens this page (?category=..&stock=low&search=..), the filters are already applied.
+    // Dashboard ke links (?category=&stock=low&search=) se filters pehle se lagu ho jaate hain.
     useEffect(() => {
         const q = new URLSearchParams(window.location.search);
         setFilters((f) => ({
@@ -582,20 +865,29 @@ export default function AdminProducts() {
     }, [filters, page]);
 
     useEffect(() => {
-        if (!ready) return;
+        if (!ready) return undefined;
         const t = setTimeout(load, 250);
         return () => clearTimeout(t);
     }, [load, ready]);
 
     useEffect(() => {
-        api('/categories', { auth: false }).then(setCats).catch(() => { });
+        api('/categories', { auth: false })
+            .then(setCats)
+            .catch(() => { });
     }, []);
 
+    // Live refresh when stock changes elsewhere (orders, dashboard).
+    useEffect(() => {
+        const on = () => load();
+        window.addEventListener('bt:admin-activity', on);
+        return () => window.removeEventListener('bt:admin-activity', on);
+    }, [load]);
+
     const del = async (p) => {
-        if (!confirm(`Delete "${p.name}"?\nIts images will also be removed from Cloudinary, unless another product uses them.`)) return;
+        if (!window.confirm(`"${p.name}" delete karna hai?\nIski images Cloudinary se bhi hat jayengi, agar koi aur product unhe use nahi karta.`)) return;
         try {
             await api(`/products/${p._id}`, { method: 'DELETE' });
-            toast.success('Product deleted');
+            toast.success('Product delete ho gaya');
             if (data.items.length === 1 && page > 1) setPage(page - 1);
             else load();
         } catch (e) {
@@ -606,197 +898,369 @@ export default function AdminProducts() {
     const toggleActive = async (p) => {
         try {
             await api(`/products/${p._id}`, { method: 'PUT', body: { isActive: !p.isActive } });
-            toast.success(p.isActive ? 'Product hidden from the store' : 'Product is now visible');
+            toast.success(p.isActive ? 'Product store se hide ho gaya' : 'Product ab store me visible hai');
             load();
         } catch (e) {
             toast.error(e.message);
         }
     };
 
-    // A copy starts as a hidden draft, without a rating or a best-seller tag.
     const duplicateProduct = (p) =>
         setModal({
             duplicate: true,
-            initial: { ...p, _id: undefined, name: `${p.name} (Copy)`, isActive: false, isBestSeller: false, rating: 0, numReviews: 0 },
+            initial: {
+                ...p,
+                _id: undefined,
+                name: `${p.name} (Copy)`,
+                isActive: false,
+                isBestSeller: false,
+                rating: 0,
+                numReviews: 0,
+            },
         });
 
-    const items = data.items;
-    const hasFilters = filters.search || filters.category || filters.stock || filters.status || filters.sort !== 'newest';
+    const items = data.items || [];
+    const hasFilters = Boolean(filters.search || filters.category || filters.stock || filters.status || filters.sort !== 'newest');
     const resetFilters = () => {
         setFilters({ search: '', category: '', stock: '', status: '', sort: 'newest' });
         setPage(1);
     };
     const sortBySold = () => setFilter('sort', filters.sort === 'sold' ? 'newest' : 'sold');
 
+    // Summary numbers come from the server total and the current page's data.
+    const summary = useMemo(() => {
+        const lowStock = items.filter((p) => p.stock > 0 && p.stock <= 5).length;
+        const outOfStock = items.filter((p) => p.stock === 0).length;
+        const active = items.filter((p) => p.isActive).length;
+        return { lowStock, outOfStock, active };
+    }, [items]);
+
     return (
-        <div className="space-y-5">
-            {/* Header */}
-            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                <div>
-                    <h1 className="text-2xl font-extrabold text-[#0b2a5b]">Products &amp; Inventory</h1>
-                    <p className="mt-0.5 text-xs text-slate-500">Manage your catalogue, prices, stock and ratings ({data.total ?? items.length} products)</p>
-                </div>
-                <button onClick={() => setModal({ initial: null })} className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0b2a5b] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-900 active:scale-95">
-                    <Plus size={18} /> Add product
-                </button>
-            </div>
+        <div className="min-w-0 space-y-5">
+            {/* Hero header */}
+            <section className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0b2a5b] via-blue-800 to-indigo-700 p-5 text-white shadow-lg sm:p-6">
+                <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/10 blur-2xl" />
+                <div aria-hidden="true" className="pointer-events-none absolute -bottom-20 left-1/3 h-48 w-48 rounded-full bg-cyan-300/10 blur-2xl" />
 
-            {/* Search and filters */}
-            <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm">
-                <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-                    <div className="relative w-full max-w-md flex-1">
+                <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+                    <div>
+                        <p className="text-[11px] font-bold uppercase tracking-widest text-blue-50">Catalogue</p>
+                        <h1 className="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">Products &amp; Inventory</h1>
+                        <p className="mt-1 text-sm text-blue-100/90">Manage prints, stock, and ratings all from one place.</p>
+                    </div>
+
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                        <div className="grid grid-cols-3 gap-2.5 sm:min-w-[360px]">
+                            {[
+                                { label: 'Total', value: data.total ?? 0, icon: Boxes, tone: 'text-blue-200' },
+                                { label: 'Low stock', value: summary.lowStock, icon: AlertTriangle, tone: 'text-amber-200' },
+                                { label: 'Out', value: summary.outOfStock, icon: PackageX, tone: 'text-rose-200' },
+                            ].map(({ label, value, icon: Icon, tone }) => (
+                                <div key={label} className="rounded-xl bg-white/10 p-3 ring-1 ring-white/15 backdrop-blur-sm">
+                                    <div className="flex items-center justify-between">
+                                        <span className="text-[11px] font-semibold text-blue-100/90">{label}</span>
+                                        <Icon size={14} className={tone} />
+                                    </div>
+                                    <p className="mt-1.5 text-xl font-extrabold tabular-nums">{value}</p>
+                                </div>
+                            ))}
+                        </div>
+
+                        <button
+                            type="button"
+                            onClick={() => setModal({ initial: null })}
+                            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-[#0b2a5b] shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl active:scale-95"
+                        >
+                            <Plus size={18} />
+                            <span>Add New Products</span>
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            {/* Toolbar: search and filters */}
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-sm">
+                <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
+                    <div className="relative w-full flex-1 xl:max-w-md">
                         <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                        <input placeholder="Search by product name or tag…" value={filters.search} onChange={(e) => setFilter('search', e.target.value)} className="input !py-2 !pl-10 text-sm" />
+                        <input
+                            placeholder="Search by product name or tag…"
+                            value={filters.search}
+                            onChange={(e) => setFilter('search', e.target.value)}
+                            className={`${inputCls} py-2.5 pl-10`}
+                        />
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-                        <select aria-label="Category" value={filters.category} onChange={(e) => setFilter('category', e.target.value)} className="input !w-full !py-2 text-xs font-medium sm:!w-auto">
-                            <option value="">All categories</option>
-                            {cats.map((c) => <option key={c._id} value={c._id}>{c.name}</option>)}
-                        </select>
-                        <select aria-label="Stock" value={filters.stock} onChange={(e) => setFilter('stock', e.target.value)} className="input !w-full !py-2 text-xs font-medium sm:!w-auto">
-                            <option value="">All stock levels</option>
-                            <option value="low">Low stock (5 or fewer)</option>
-                            <option value="out">Out of stock</option>
-                        </select>
-                        <select aria-label="Status" value={filters.status} onChange={(e) => setFilter('status', e.target.value)} className="input !w-full !py-2 text-xs font-medium sm:!w-auto">
-                            <option value="">All statuses</option>
-                            <option value="active">Active only</option>
-                            <option value="hidden">Hidden only</option>
-                        </select>
-                        <select aria-label="Sort" value={filters.sort} onChange={(e) => setFilter('sort', e.target.value)} className="input !w-full !py-2 text-xs font-medium sm:!w-auto">
-                            {SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-                        </select>
-                        {hasFilters && (
-                            <button onClick={resetFilters} className="rounded-lg px-2.5 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-50">Reset</button>
-                        )}
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:flex xl:flex-1 xl:justify-end">
+                        {[
+                            ['category', 'All categories', cats.map((c) => [c._id, c.name])],
+                            [
+                                'stock',
+                                'All stock',
+                                [
+                                    ['low', 'Low stock (5 ya kam)'],
+                                    ['out', 'Out of stock'],
+                                ],
+                            ],
+                            [
+                                'status',
+                                'All status',
+                                [
+                                    ['active', 'Active only'],
+                                    ['hidden', 'Hidden only'],
+                                ],
+                            ],
+                            ['sort', 'Sort', SORTS],
+                        ].map(([key, placeholder, options]) => (
+                            <select
+                                key={key}
+                                aria-label={placeholder}
+                                value={filters[key]}
+                                onChange={(e) => setFilter(key, e.target.value)}
+                                className={`${inputCls} py-2.5 text-xs font-semibold xl:w-auto`}
+                            >
+                                {key !== 'sort' && <option value="">{placeholder}</option>}
+                                {options.map(([v, l]) => (
+                                    <option key={v} value={v}>
+                                        {l}
+                                    </option>
+                                ))}
+                            </select>
+                        ))}
                     </div>
                 </div>
+
+                {hasFilters && (
+                    <div className="mt-3 flex items-center justify-between">
+                        <span className="text-xs font-medium text-slate-500">Filters lagu hain</span>
+                        <button
+                            type="button"
+                            onClick={resetFilters}
+                            className="rounded-lg px-2.5 py-1.5 text-xs font-bold text-rose-600 transition hover:bg-rose-50 active:scale-95"
+                        >
+                            Sab clear karo
+                        </button>
+                    </div>
+                )}
             </div>
 
-            {/* Table (tablet and desktop) */}
-            <div className="hidden rounded-xl border border-slate-200 bg-white shadow-sm md:block">
+            {/* Desktop and tablet table */}
+            <div className="hidden overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm md:block">
                 <div className="overflow-x-auto">
-                    <table className="w-full min-w-[980px] text-sm">
-                        <thead className="border-b bg-slate-50 text-left text-xs font-bold uppercase tracking-wider text-slate-500">
+                    <table className="w-full min-w-[1000px] text-sm">
+                        <thead className="border-b border-slate-200 bg-slate-50/90 text-left text-[11px] font-bold uppercase tracking-wider text-slate-500">
                             <tr>
-                                <th className="p-3.5">Product</th>
-                                <th className="p-3.5">Category</th>
-                                <th className="p-3.5">Price</th>
-                                <th className="p-3.5">Stock</th>
-                                <th className="p-3.5">Rating (0–5)</th>
-                                <th className="p-3.5">
+                                <th className="p-4">Product</th>
+                                <th className="p-4">Category</th>
+                                <th className="p-4">Price</th>
+                                <th className="p-4">Stock</th>
+                                <th className="p-4">Rating (0–5)</th>
+                                <th className="p-4">
                                     <button
                                         type="button"
                                         onClick={sortBySold}
-                                        title="Total units sold. It updates automatically when orders are placed or cancelled. Click to sort by best selling."
-                                        className={`inline-flex items-center gap-1 uppercase tracking-wider transition hover:text-slate-900 ${filters.sort === 'sold' ? 'text-blue-700' : ''}`}
+                                        title="Kitne units bike. Order aane ya cancel hone par apne aap badalta hai. Click karke best selling ke hisaab se sort karo."
+                                        className={`inline-flex items-center gap-1 uppercase tracking-wider transition hover:text-slate-900 ${filters.sort === 'sold' ? 'text-[#0b2a5b]' : ''}`}
                                     >
                                         Sold <Info size={12} className="opacity-60" />
                                         {filters.sort === 'sold' && <ArrowDown size={12} />}
                                     </button>
                                 </th>
-                                <th className="p-3.5">Status</th>
-                                <th className="p-3.5 text-right">Actions</th>
+                                <th className="p-4">Status</th>
+                                <th className="p-4 text-right">Actions</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
-                            {loading && Array.from({ length: 5 }).map((_, i) => (
-                                <tr key={i}><td colSpan={8} className="p-3.5"><div className="h-11 animate-pulse rounded-lg bg-slate-100" /></td></tr>
-                            ))}
+                            {loading &&
+                                Array.from({ length: 5 }).map((_, i) => (
+                                    <tr key={i}>
+                                        <td colSpan={8} className="p-4">
+                                            <div className="h-12 animate-pulse rounded-xl bg-slate-100" />
+                                        </td>
+                                    </tr>
+                                ))}
 
-                            {!loading && items.map((p) => (
-                                <tr key={p._id} className="transition hover:bg-slate-50/80">
-                                    <td className="p-3.5">
-                                        <div className="group flex items-center gap-3">
-                                            <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border bg-slate-50">
-                                                <Thumb src={p.images?.[0]} size={100} className="h-full w-full object-cover transition duration-300 group-hover:scale-110" />
-                                            </div>
-                                            <div className="min-w-0">
-                                                <p className="line-clamp-1 max-w-[230px] font-semibold text-slate-900">{p.name}</p>
-                                                <div className="mt-0.5 flex items-center gap-1.5">
-                                                    {p.isBestSeller && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-700">Best seller</span>}
-                                                    {p.isFeatured && <span className="rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-bold text-blue-700">Featured</span>}
+                            {!loading &&
+                                items.map((p) => (
+                                    <tr key={p._id} className="group transition-colors duration-200 hover:bg-blue-50/40">
+                                        <td className="p-4">
+                                            <div className="flex items-center gap-3.5">
+                                                <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 shadow-sm">
+                                                    <Thumb
+                                                        src={p.images?.[0]}
+                                                        size={120}
+                                                        alt={p.name}
+                                                        className="h-full w-full object-cover transition duration-500 group-hover:scale-110"
+                                                    />
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <p className="line-clamp-1 max-w-[240px] font-bold text-slate-900">{p.name}</p>
+                                                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                                                        {p.isBestSeller && (
+                                                            <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-700">
+                                                                Best seller
+                                                            </span>
+                                                        )}
+                                                        {p.isFeatured && (
+                                                            <span className="rounded-md bg-blue-100 px-1.5 py-0.5 text-[10px] font-extrabold text-blue-700">
+                                                                Featured
+                                                            </span>
+                                                        )}
+                                                        {p.mrp > p.price && (
+                                                            <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-700">
+                                                                {Math.round((1 - p.price / p.mrp) * 100)}% off
+                                                            </span>
+                                                        )}
+                                                    </div>
                                                 </div>
                                             </div>
-                                        </div>
-                                    </td>
-                                    <td className="p-3.5 text-slate-600">{p.category?.name || '—'}</td>
-                                    <td className="p-3.5">
-                                        <p className="font-bold text-slate-900">{inr(p.price)}</p>
-                                        {p.mrp > p.price && <p className="text-xs text-slate-400 line-through">{inr(p.mrp)}</p>}
-                                    </td>
-                                    <td className="p-3.5"><StockCell p={p} onSaved={load} /></td>
-                                    <td className="p-3.5"><RatingCell p={p} onSaved={load} /></td>
-                                    <td className="p-3.5 font-semibold text-slate-700">{p.sold || 0}</td>
-                                    <td className="p-3.5"><StatusPill p={p} onToggle={toggleActive} /></td>
-                                    <td className="p-3.5 text-right">
-                                        <RowMenu p={p} onEdit={(x) => setModal({ initial: x })} onDuplicate={duplicateProduct} onToggleActive={toggleActive} onDelete={del} />
-                                    </td>
-                                </tr>
-                            ))}
+                                        </td>
+                                        <td className="p-4">
+                                            <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
+                                                <Tag size={11} className="text-slate-400" />
+                                                {p.category?.name || '—'}
+                                            </span>
+                                        </td>
+                                        <td className="p-4">
+                                            <p className="font-extrabold text-slate-900 tabular-nums">{inr(p.price)}</p>
+                                            {p.mrp > p.price && <p className="text-xs text-slate-400 line-through tabular-nums">{inr(p.mrp)}</p>}
+                                        </td>
+                                        <td className="p-4">
+                                            <StockCell p={p} onSaved={load} />
+                                        </td>
+                                        <td className="p-4">
+                                            <RatingCell p={p} onSaved={load} />
+                                        </td>
+                                        <td className="p-4 font-extrabold text-slate-700 tabular-nums">{p.sold || 0}</td>
+                                        <td className="p-4">
+                                            <StatusPill p={p} onToggle={toggleActive} />
+                                        </td>
+                                        <td className="p-4 text-right">
+                                            <RowMenu
+                                                p={p}
+                                                onEdit={(x) => setModal({ initial: x })}
+                                                onDuplicate={duplicateProduct}
+                                                onToggleActive={toggleActive}
+                                                onDelete={del}
+                                            />
+                                        </td>
+                                    </tr>
+                                ))}
                         </tbody>
                     </table>
                 </div>
 
                 {!loading && items.length === 0 && (
-                    <div className="py-14 text-center">
-                        <PackageCheck className="mx-auto mb-2 text-slate-300" size={36} />
-                        <p className="text-sm font-medium text-slate-600">No products match your search</p>
-                        <p className="text-xs text-slate-400">Try changing the search or the filters.</p>
+                    <div className="grid place-items-center py-16 text-center">
+                        <div>
+                            <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-slate-100">
+                                <PackageCheck className="h-7 w-7 text-slate-400" />
+                            </div>
+                            <p className="mt-3 text-sm font-bold text-slate-700">Koi product nahi mila</p>
+                            <p className="mt-0.5 text-xs text-slate-400">Search ya filters badal kar dekho.</p>
+                        </div>
                     </div>
                 )}
             </div>
 
-            {/* Cards (mobile) */}
+            {/* Mobile cards */}
             <div className="space-y-3 md:hidden">
-                {loading && Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-40 animate-pulse rounded-xl bg-slate-200" />)}
+                {loading &&
+                    Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-44 animate-pulse rounded-2xl bg-slate-200/70" />)}
 
-                {!loading && items.map((p) => (
-                    <div key={p._id} className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm">
-                        <div className="flex items-start justify-between gap-2">
-                            <div className="flex min-w-0 gap-3">
-                                <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg border bg-slate-50">
-                                    <Thumb src={p.images?.[0]} size={150} className="h-full w-full object-cover" />
+                {!loading &&
+                    items.map((p) => (
+                        <article key={p._id} className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm transition hover:shadow-md">
+                            <div className="flex items-start justify-between gap-3">
+                                <div className="flex min-w-0 gap-3">
+                                    <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+                                        <Thumb src={p.images?.[0]} size={150} alt={p.name} className="h-full w-full object-cover" />
+                                    </div>
+                                    <div className="min-w-0 flex-1">
+                                        <p className="line-clamp-2 text-sm font-extrabold text-slate-900">{p.name}</p>
+                                        <p className="mt-0.5 text-xs text-slate-500">
+                                            {p.category?.name || '—'} · {p.sold || 0} sold
+                                        </p>
+                                        <p className="mt-1 font-extrabold text-slate-900 tabular-nums">
+                                            {inr(p.price)}
+                                            {p.mrp > p.price && (
+                                                <span className="ml-1.5 text-xs font-normal text-slate-400 line-through">{inr(p.mrp)}</span>
+                                            )}
+                                        </p>
+                                    </div>
                                 </div>
-                                <div className="min-w-0 flex-1">
-                                    <p className="line-clamp-2 text-sm font-bold text-slate-900">{p.name}</p>
-                                    <p className="mt-0.5 text-xs text-slate-500">{p.category?.name || '—'} · Sold {p.sold || 0}</p>
-                                    <p className="mt-1 font-extrabold text-slate-900">
-                                        {inr(p.price)} {p.mrp > p.price && <span className="ml-1 text-xs font-normal text-slate-400 line-through">{inr(p.mrp)}</span>}
-                                    </p>
+                                <RowMenu
+                                    p={p}
+                                    onEdit={(x) => setModal({ initial: x })}
+                                    onDuplicate={duplicateProduct}
+                                    onToggleActive={toggleActive}
+                                    onDelete={del}
+                                />
+                            </div>
+
+                            <div className="mt-3.5 grid grid-cols-2 gap-3 border-t border-slate-100 pt-3.5">
+                                <div>
+                                    <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">Stock</p>
+                                    <StockCell p={p} onSaved={load} />
+                                </div>
+                                <div>
+                                    <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">Rating (0–5)</p>
+                                    <RatingCell p={p} onSaved={load} />
                                 </div>
                             </div>
-                            <RowMenu p={p} onEdit={(x) => setModal({ initial: x })} onDuplicate={duplicateProduct} onToggleActive={toggleActive} onDelete={del} />
-                        </div>
 
-                        <div className="mt-3 grid grid-cols-2 gap-3 border-t pt-3">
-                            <div><p className="mb-1 text-[11px] font-semibold uppercase text-slate-400">Stock</p><StockCell p={p} onSaved={load} /></div>
-                            <div><p className="mb-1 text-[11px] font-semibold uppercase text-slate-400">Rating (0–5)</p><RatingCell p={p} onSaved={load} /></div>
-                        </div>
-
-                        <div className="mt-3 flex items-center justify-between">
-                            <MiniStars value={p.rating} count={p.numReviews} />
-                            <StatusPill p={p} onToggle={toggleActive} />
-                        </div>
-                    </div>
-                ))}
+                            <div className="mt-3 flex items-center justify-between gap-2">
+                                <Stars value={p.rating} count={p.numReviews} />
+                                <StatusPill p={p} onToggle={toggleActive} />
+                            </div>
+                        </article>
+                    ))}
 
                 {!loading && items.length === 0 && (
-                    <div className="rounded-xl border bg-white py-12 text-center text-sm font-medium text-slate-500">No products match your search</div>
+                    <div className="rounded-2xl border border-dashed border-slate-300 bg-white py-14 text-center">
+                        <PackageCheck className="mx-auto h-9 w-9 text-slate-300" />
+                        <p className="mt-2 text-sm font-bold text-slate-700">Koi product nahi mila</p>
+                        <p className="mt-0.5 text-xs text-slate-400">Search ya filters badal kar dekho.</p>
+                    </div>
                 )}
             </div>
 
             {/* Pagination */}
             {data.pages > 1 && (
                 <div className="flex items-center justify-center gap-3 pt-1">
-                    <button disabled={page <= 1} onClick={() => setPage(page - 1)} aria-label="Previous page" className="grid h-9 w-9 place-items-center rounded-lg border bg-white transition hover:bg-blue-50 disabled:opacity-40"><ChevronLeft size={16} /></button>
-                    <span className="text-xs font-semibold text-slate-600">Page {page} of {data.pages}</span>
-                    <button disabled={page >= data.pages} onClick={() => setPage(page + 1)} aria-label="Next page" className="grid h-9 w-9 place-items-center rounded-lg border bg-white transition hover:bg-blue-50 disabled:opacity-40"><ChevronRight size={16} /></button>
+                    <button
+                        type="button"
+                        disabled={page <= 1}
+                        onClick={() => setPage(page - 1)}
+                        aria-label="Previous page"
+                        className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:bg-slate-50 active:scale-95 disabled:opacity-40"
+                    >
+                        <ChevronLeft size={16} />
+                    </button>
+                    <span className="rounded-xl bg-white px-4 py-2 text-xs font-bold text-slate-700 shadow-sm ring-1 ring-slate-200 tabular-nums">
+                        Page {page} of {data.pages}
+                    </span>
+                    <button
+                        type="button"
+                        disabled={page >= data.pages}
+                        onClick={() => setPage(page + 1)}
+                        aria-label="Next page"
+                        className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:bg-slate-50 active:scale-95 disabled:opacity-40"
+                    >
+                        <ChevronRight size={16} />
+                    </button>
                 </div>
             )}
 
-            {modal && <ProductFormModal initial={modal.initial} duplicate={modal.duplicate} cats={cats} onClose={closeModal} onSaved={load} />}
+            {modal && (
+                <ProductFormModal
+                    initial={modal.initial}
+                    duplicate={modal.duplicate}
+                    cats={cats}
+                    onClose={closeModal}
+                    onSaved={load}
+                />
+            )}
         </div>
     );
 }

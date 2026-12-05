@@ -18,6 +18,9 @@ import {
     ExternalLink,
     ShieldCheck,
     UserCircle,
+    CreditCard,
+    Bike,
+
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
@@ -30,6 +33,9 @@ const NAV_GROUPS = [
             { href: '/admin', label: 'Dashboard', icon: LayoutDashboard },
             { href: '/admin/orders', label: 'Orders', icon: ClipboardList },
             { href: '/admin/messages', label: 'Messages', icon: MessageSquare },
+            { href: '/admin/delivery-boys', label: 'Delivery Partners', icon: Bike },
+            { href: '/admin/payments', label: 'Payments', icon: CreditCard },
+
         ],
     },
     {
@@ -38,6 +44,7 @@ const NAV_GROUPS = [
             { href: '/admin/products', label: 'Products & Stock', icon: Package },
             { href: '/admin/categories', label: 'Categories', icon: Tags },
             { href: '/admin/home-sections', label: 'Home Sections', icon: LayoutGrid },
+
         ],
     },
     {
