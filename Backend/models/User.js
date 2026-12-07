@@ -7,10 +7,22 @@ const userSchema = new mongoose.Schema(
         email: { type: String, required: true, unique: true, lowercase: true, trim: true },
         password: { type: String, required: true, minlength: 6, select: false },
         phone: String,
-        role: { type: String, enum: ['user', 'admin'], default: 'user' },
+        role: { type: String, enum: ['user', 'admin', 'delivery'], default: 'user' },
         wishlist: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Product' }],
         lastLoginAt: Date,
         loginCount: { type: Number, default: 0 },
+        // Only meaningful for delivery partner accounts.
+        isAvailable: { type: Boolean, default: true }, // whether the delivery partner can currently receive new orders
+        vehicleNumber: { type: String, default: '' },
+
+        monthlySalary: { type: Number, default: 0 }, // fixed monthly pay, if the admin gives one (0 = no fixed salary, per-delivery pay only)
+
+        // Live GPS location, updated every ~12 seconds while an order is active.
+        location: {
+            lat: { type: Number, default: null },
+            lng: { type: Number, default: null },
+            updatedAt: { type: Date, default: null },
+        },
 
         resetOtpHash: { type: String, select: false },
         resetOtpExpires: { type: Date, select: false },

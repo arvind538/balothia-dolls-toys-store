@@ -4,12 +4,15 @@ const { uploadImages } = require('../middleware/upload');
 const c = require('../controllers/adminController');
 const home = require('../controllers/homeController');
 const msg = require('../controllers/messageController');
+const dc = require('../controllers/adminController'); // if adminController isn't already imported as a single object, adjust the import accordingly
 
 router.use(protect, adminOnly);
 
 router.get('/stats', c.stats);
 router.get('/sales', c.sales);
 router.get('/notifications', c.notifications);
+
+router.get('/payments', dc.listPayments);
 
 router.get('/products', c.listProducts);
 router.patch('/products/:id/stock', c.updateStock);
@@ -24,6 +27,24 @@ router.post('/users', c.createUser);
 router.get('/users/:id', c.getUser);
 router.patch('/users/:id/role', c.updateUserRole);
 router.delete('/users/:id', c.deleteUser);
+
+
+router.get('/delivery-boys', dc.listDeliveryBoys);
+router.post('/delivery-boys', dc.createDeliveryBoy);
+router.put('/delivery-boys/:id', dc.updateDeliveryBoy);
+router.delete('/delivery-boys/:id', dc.removeDeliveryBoy);
+router.post('/orders/:id/assign-delivery', dc.assignDelivery);
+
+router.post('/delivery-boys/:id/send-credentials', dc.sendDeliveryCredentials);
+router.get('/orders/:id/track', dc.trackOrderAdmin);
+
+router.get('/delivery-boys', dc.listDeliveryBoysWithEarnings); // replaces the earlier listDeliveryBoys route
+router.post('/delivery-boys/:id/payout', dc.recordPayout);
+router.get('/delivery-boys/:id/payouts', dc.deliveryBoyPayoutHistory);
+router.get('/delivery-boys/:id/orders', dc.deliveryBoyOrders);
+router.get('/delivery-boys/:id/detail', dc.getDeliveryBoyDetail);
+
+
 
 // Home page sections (fixed paths must stay above "/:id")
 router.get('/home-sections', home.adminList);

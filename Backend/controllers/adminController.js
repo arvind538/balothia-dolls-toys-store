@@ -9,6 +9,8 @@ const { logStock } = require('../utils/stock');
 const { uploadBuffer } = require('../utils/cloudinaryUpload');
 const { isEmail, isPhone, isName, passwordError } = require('../utils/validate');
 const ContactMessage = require('../models/ContactMessage');
+const Payout = require('../models/Payout')
+const { DAILY_BONUS_TIERS } = require('../config/delivery');
 
 const TZ = 'Asia/Kolkata';
 const EXCLUDED = ['Cancelled', 'Pending Payment'];
@@ -103,15 +105,33 @@ exports.stats = asyncHandler(async (req, res) => {
 });
 
 exports.notifications = asyncHandler(async (req, res) => {
-    const [orders, users, lowStock, messages, unreadMessages] = await Promise.all([
+    const [orders, users, lowStock, messages, unreadMessages, deliveryEvents] = await Promise.all([
         Order.find({ status: { $ne: 'Pending Payment' } }).sort({ createdAt: -1 }).limit(10).populate('user', 'name').select('user totalPrice status createdAt paidAt'),
         User.find({ role: 'user' }).sort({ createdAt: -1 }).limit(10).select('name email createdAt'),
         Product.countDocuments({ stock: { $lte: 5 }, isActive: true }),
         ContactMessage.find().sort({ lastActivityAt: -1, createdAt: -1 }).limit(10).select('name topic status lastReplyBy lastActivityAt createdAt'),
         ContactMessage.countDocuments({ status: 'new' }),
+        // Orders a delivery partner has recently accepted, rejected, or delivered.
+        Order.find({ deliveryStatus: { $in: ['accepted', 'rejected', 'delivered'] } })
+            .sort({ updatedAt: -1 })
+            .limit(10)
+            .populate('deliveryBoy', 'name')
+            .select('deliveryBoy deliveryStatus updatedAt rejectionReason'),
     ]);
-    res.json({ orders, users, lowStock, messages, unreadMessages, now: new Date().toISOString() });
+
+    res.json({ orders, users, lowStock, messages, unreadMessages, deliveryEvents, now: new Date().toISOString() });
 });
+
+// exports.notifications = asyncHandler(async (req, res) => {
+//     const [orders, users, lowStock, messages, unreadMessages] = await Promise.all([
+//         Order.find({ status: { $ne: 'Pending Payment' } }).sort({ createdAt: -1 }).limit(10).populate('user', 'name').select('user totalPrice status createdAt paidAt'),
+//         User.find({ role: 'user' }).sort({ createdAt: -1 }).limit(10).select('name email createdAt'),
+//         Product.countDocuments({ stock: { $lte: 5 }, isActive: true }),
+//         ContactMessage.find().sort({ lastActivityAt: -1, createdAt: -1 }).limit(10).select('name topic status lastReplyBy lastActivityAt createdAt'),
+//         ContactMessage.countDocuments({ status: 'new' }),
+//     ]);
+//     res.json({ orders, users, lowStock, messages, unreadMessages, now: new Date().toISOString() });
+// });
 
 /* ---------------- PRODUCTS / STOCK ---------------- */
 // exports.listProducts = asyncHandler(async (req, res) => {
@@ -180,12 +200,11 @@ exports.uploadImages = asyncHandler(async (req, res) => {
     res.json({ urls: results.map((r) => r.secure_url) });
 });
 
-/* ---------------- ORDERS ---------------- */
-// status: pending (Placed+Processing) | counted (revenue wale) | exact status
-// date=YYYY-MM-DD | month=YYYY-MM | q=customer name/email/order id
+
 exports.listOrders = asyncHandler(async (req, res) => {
     const { status, date, month, q, page = 1, limit = 15 } = req.query;
     const f = {};
+    if (req.query.deliveryBoy) f.deliveryBoy = req.query.deliveryBoy;
     if (status === 'pending') f.status = { $in: ['Placed', 'Processing'] };
     else if (status === 'counted') f.status = { $nin: EXCLUDED };
     else if (status) f.status = status;
@@ -209,11 +228,19 @@ exports.listOrders = asyncHandler(async (req, res) => {
     res.json({ items, total, pages: Math.ceil(total / limit) });
 });
 
+
 exports.getOrder = asyncHandler(async (req, res) => {
     const o = await Order.findById(req.params.id).populate('user', 'name email phone role');
     if (!o) throw httpError(404, 'Order not found');
     res.json(o);
 });
+
+// exports.getOrder = asyncHandler(async (req, res) => {
+//     const o = await Order.findById(req.params.id).populate('user', 'name email phone role');
+//     if (req.query.deliveryBoy) filter.deliveryBoy = req.query.deliveryBoy;
+//     if (!o) throw httpError(404, 'Order not found');
+//     res.json(o);
+// });
 
 exports.updateOrderStatus = asyncHandler(async (req, res) => {
     const order = await Order.findById(req.params.id);
@@ -237,33 +264,75 @@ exports.updateOrderStatus = asyncHandler(async (req, res) => {
     res.json(order);
 });
 
-/* ---------------- USERS (customers + admins) ---------------- */
 exports.listUsers = asyncHandler(async (req, res) => {
     const { search = '', role = '', page = 1, limit = 20 } = req.query;
+    const lim = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
+    const pg = Math.max(1, parseInt(page, 10) || 1);
+
     const q = {};
-    if (['user', 'admin'].includes(role)) q.role = role;
+    if (['user', 'admin', 'delivery'].includes(role)) q.role = role;
     if (search.trim()) {
         const rx = { $regex: esc(search.trim()), $options: 'i' };
         q.$or = [{ name: rx }, { email: rx }, { phone: rx }];
     }
+
     const [users, total, roleAgg] = await Promise.all([
-        User.find(q).select('name email phone role createdAt lastLoginAt loginCount wishlist').sort({ createdAt: -1 }).skip((page - 1) * limit).limit(+limit).lean(),
+        User.find(q)
+            .select('name email phone role createdAt lastLoginAt loginCount wishlist')
+            .sort({ createdAt: -1 })
+            .skip((pg - 1) * lim)
+            .limit(lim)
+            .lean(),
         User.countDocuments(q),
         User.aggregate([{ $group: { _id: '$role', n: { $sum: 1 } } }]),
     ]);
-    const agg = await Order.aggregate([
-        { $match: { user: { $in: users.map((u) => u._id) }, status: { $nin: EXCLUDED } } },
-        { $group: { _id: '$user', orders: { $sum: 1 }, spent: { $sum: '$totalPrice' } } },
+
+    const ids = users.map((u) => u._id);
+
+    const [customerAgg, pendingAgg, deliveryAgg] = await Promise.all([
+        // Counted orders: everything except cancelled and unpaid online orders.
+        Order.aggregate([
+            { $match: { user: { $in: ids }, status: { $nin: EXCLUDED } } },
+            {
+                $group: {
+                    _id: '$user',
+                    orders: { $sum: 1 },
+                    spent: { $sum: '$totalPrice' },
+                    lastOrderAt: { $max: '$createdAt' },
+                },
+            },
+        ]),
+        // Online orders still waiting for payment, so the admin can see them too.
+        Order.aggregate([
+            { $match: { user: { $in: ids }, status: 'Pending Payment' } },
+            { $group: { _id: '$user', n: { $sum: 1 } } },
+        ]),
+        // Completed deliveries for delivery partner accounts.
+        Order.aggregate([
+            { $match: { deliveryBoy: { $in: ids }, deliveryStatus: 'delivered' } },
+            { $group: { _id: '$deliveryBoy', n: { $sum: 1 } } },
+        ]),
     ]);
-    const map = Object.fromEntries(agg.map((a) => [String(a._id), a]));
-    const items = users.map(({ wishlist, ...u }) => ({
-        ...u,
-        wishlistCount: wishlist?.length || 0,
-        orders: map[String(u._id)]?.orders || 0,
-        spent: map[String(u._id)]?.spent || 0,
-    }));
+
+    const cMap = Object.fromEntries(customerAgg.map((a) => [String(a._id), a]));
+    const pMap = Object.fromEntries(pendingAgg.map((a) => [String(a._id), a.n]));
+    const dMap = Object.fromEntries(deliveryAgg.map((a) => [String(a._id), a.n]));
+
+    const items = users.map(({ wishlist, ...u }) => {
+        const k = String(u._id);
+        return {
+            ...u,
+            wishlistCount: wishlist?.length || 0,
+            orders: cMap[k]?.orders || 0,
+            spent: cMap[k]?.spent || 0,
+            lastOrderAt: cMap[k]?.lastOrderAt || null,
+            pendingOrders: pMap[k] || 0,
+            deliveries: dMap[k] || 0,
+        };
+    });
+
     const counts = Object.fromEntries(roleAgg.map((r) => [r._id, r.n]));
-    res.json({ items, total, pages: Math.ceil(total / limit), counts });
+    res.json({ items, total, pages: Math.ceil(total / lim), counts });
 });
 
 exports.getUser = asyncHandler(async (req, res) => {
@@ -311,4 +380,438 @@ exports.deleteUser = asyncHandler(async (req, res) => {
     if (await Order.exists({ user: id })) throw httpError(400, 'Is user ke orders hain. Delete ki jagah role "user" rakho.');
     await user.deleteOne();
     res.json({ message: 'User delete ho gaya' });
+});
+
+
+
+
+// --- Delivery partner management ---
+
+exports.listDeliveryBoys = asyncHandler(async (req, res) => {
+    const boys = await User.find({ role: 'delivery' }).select('-password').sort({ createdAt: -1 });
+
+    // For each delivery partner, how many orders are currently with them (useful for the admin to balance the load).
+    const counts = await Order.aggregate([
+        { $match: { deliveryBoy: { $ne: null }, deliveryStatus: { $in: ['assigned', 'accepted', 'picked_up', 'out_for_delivery'] } } },
+        { $group: { _id: '$deliveryBoy', n: { $sum: 1 } } },
+    ]);
+    const countMap = Object.fromEntries(counts.map((c) => [String(c._id), c.n]));
+
+    res.json(boys.map((b) => ({ ...b.toObject(), activeOrders: countMap[String(b._id)] || 0 })));
+});
+
+
+
+exports.createDeliveryBoy = asyncHandler(async (req, res) => {
+    const { name, email, phone, password, vehicleNumber, monthlySalary } = req.body;
+    if (!name || !email || !phone || !password) throw httpError(400, 'Name, email, phone and password are required');
+    if (password.length < 6) throw httpError(400, 'Password must be at least 6 characters');
+
+    const exists = await User.findOne({ email: email.toLowerCase().trim() });
+    if (exists) throw httpError(400, 'A user with this email already exists');
+
+    const boy = await User.create({
+        name: name.trim(),
+        email: email.toLowerCase().trim(),
+        phone: String(phone).trim(),
+        password,
+        role: 'delivery',
+        vehicleNumber: vehicleNumber || '',
+        monthlySalary: Math.max(0, Number(monthlySalary) || 0),
+    });
+    res.status(201).json({ ...boy.toObject(), password: undefined });
+});
+
+
+
+exports.updateDeliveryBoy = asyncHandler(async (req, res) => {
+    const boy = await User.findOne({ _id: req.params.id, role: 'delivery' });
+    if (!boy) throw httpError(404, 'Delivery partner not found');
+
+    const { name, phone, vehicleNumber, isAvailable, password, monthlySalary } = req.body;
+    if (name) boy.name = name.trim();
+    if (phone) boy.phone = String(phone).trim();
+    if (vehicleNumber !== undefined) boy.vehicleNumber = vehicleNumber;
+    if (isAvailable !== undefined) boy.isAvailable = !!isAvailable;
+    if (monthlySalary !== undefined) boy.monthlySalary = Math.max(0, Number(monthlySalary) || 0);
+    if (password) {
+        if (password.length < 6) throw httpError(400, 'Password must be at least 6 characters');
+        boy.password = password;
+    }
+    await boy.save();
+    res.json({ ...boy.toObject(), password: undefined });
+});
+
+exports.removeDeliveryBoy = asyncHandler(async (req, res) => {
+    const active = await Order.countDocuments({
+        deliveryBoy: req.params.id,
+        deliveryStatus: { $in: ['assigned', 'accepted', 'picked_up', 'out_for_delivery'] },
+    });
+    if (active > 0) throw httpError(400, 'This delivery partner has active orders. Reassign them first.');
+
+    await User.findOneAndDelete({ _id: req.params.id, role: 'delivery' });
+    res.json({ message: 'Delivery partner removed' });
+});
+
+// --- Assigning an order to a delivery partner ---
+
+exports.assignDelivery = asyncHandler(async (req, res) => {
+    const { deliveryBoyId } = req.body;
+    const order = await Order.findById(req.params.id);
+    if (!order) throw httpError(404, 'Order not found');
+
+    const boy = await User.findOne({ _id: deliveryBoyId, role: 'delivery' });
+    if (!boy) throw httpError(404, 'Delivery partner not found');
+
+    order.deliveryBoy = boy._id;
+    order.deliveryStatus = 'assigned';
+    order.assignedAt = new Date();
+    order.deliveryHistory.push({ status: 'assigned', note: `Assigned to ${boy.name}` });
+    await order.save();
+
+    res.json({ message: `Order assigned to ${boy.name}`, order });
+});
+
+
+
+// Generates a fresh password (the old one is hashed and cannot be read back) and emails it to the delivery partner.
+exports.sendDeliveryCredentials = asyncHandler(async (req, res) => {
+    const boy = await User.findOne({ _id: req.params.id, role: 'delivery' });
+    if (!boy) throw httpError(404, 'Delivery partner not found');
+
+    const tempPassword = Math.random().toString(36).slice(-8) + Math.floor(Math.random() * 10);
+    boy.password = tempPassword;
+    await boy.save();
+
+    const { sendDeliveryCredentialsMail } = require('../utils/mailer');
+    let emailed = false;
+    try {
+        const r = await sendDeliveryCredentialsMail({ to: boy.email, name: boy.name, email: boy.email, password: tempPassword });
+        emailed = r.sent;
+    } catch (e) {
+        console.error('Delivery credentials mail error:', e.message);
+    }
+
+    res.json({
+        message: emailed ? `Login details emailed to ${boy.email}` : 'Could not send the email. Share the password below manually.',
+        emailed,
+        tempPassword: emailed ? undefined : tempPassword, // shown on screen only if the email could not be sent
+    });
+});
+
+exports.trackOrderAdmin = asyncHandler(async (req, res) => {
+    const order = await Order.findById(req.params.id).populate('deliveryBoy', 'name phone vehicleNumber location');
+    if (!order) throw httpError(404, 'Order not found');
+    res.json({
+        status: order.status,
+        deliveryStatus: order.deliveryStatus,
+        deliveryHistory: order.deliveryHistory,
+        shippingAddress: order.shippingAddress,
+        deliveryBoy: order.deliveryBoy
+            ? { name: order.deliveryBoy.name, phone: order.deliveryBoy.phone, vehicleNumber: order.deliveryBoy.vehicleNumber, location: order.deliveryBoy.location }
+            : null,
+        warehouse: require('../config/shop').WAREHOUSE,
+    });
+});
+
+
+exports.listDeliveryBoysWithEarnings = asyncHandler(async (req, res) => {
+    const boys = await User.find({ role: 'delivery' }).select('-password').sort({ createdAt: -1 });
+
+    const earnings = await Order.aggregate([
+        { $match: { deliveryBoy: { $ne: null }, deliveryStatus: 'delivered' } },
+        { $group: { _id: '$deliveryBoy', total: { $sum: '$deliveryEarning' }, orders: { $sum: 1 } } },
+    ]);
+    const paid = await Payout.aggregate([{ $group: { _id: '$deliveryBoy', total: { $sum: '$amount' } } }]);
+    const activeCounts = await Order.aggregate([
+        { $match: { deliveryBoy: { $ne: null }, deliveryStatus: { $in: ['assigned', 'accepted', 'picked_up', 'out_for_delivery'] } } },
+        { $group: { _id: '$deliveryBoy', n: { $sum: 1 } } },
+    ]);
+
+    // This calendar month's delivered orders, for a prorated view of the fixed salary earned so far.
+    const now = new Date();
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    const daysSoFar = now.getDate();
+
+    const earnMap = Object.fromEntries(earnings.map((e) => [String(e._id), e]));
+    const paidMap = Object.fromEntries(paid.map((p) => [String(p._id), p.total]));
+    const activeMap = Object.fromEntries(activeCounts.map((a) => [String(a._id), a.n]));
+
+    res.json(
+        boys.map((b) => {
+            const id = String(b._id);
+            const deliveryEarnings = earnMap[id]?.total || 0;
+            const salaryEarnedThisMonth = Math.round((b.monthlySalary || 0) * (daysSoFar / daysInMonth));
+            const totalEarned = deliveryEarnings + salaryEarnedThisMonth;
+            const totalPaid = paidMap[id] || 0;
+            return {
+                ...b.toObject(),
+                activeOrders: activeMap[id] || 0,
+                totalDeliveries: earnMap[id]?.orders || 0,
+                deliveryEarnings,
+                monthlySalary: b.monthlySalary || 0,
+                salaryEarnedThisMonth,
+                totalEarned,
+                pendingPayout: Math.max(0, totalEarned - totalPaid),
+            };
+        })
+    );
+});
+
+exports.recordPayout = asyncHandler(async (req, res) => {
+    const { amount, note } = req.body;
+    const amt = Number(amount);
+    if (!amt || amt <= 0) throw httpError(400, 'Please enter a valid payout amount');
+
+    const boy = await User.findOne({ _id: req.params.id, role: 'delivery' });
+    if (!boy) throw httpError(404, 'Delivery partner not found');
+
+    const payout = await Payout.create({ deliveryBoy: boy._id, amount: amt, note: note || '', paidBy: req.user._id });
+    res.status(201).json({ message: `Payout of ₹${amt} recorded for ${boy.name}`, payout });
+});
+
+exports.deliveryBoyPayoutHistory = asyncHandler(async (req, res) => {
+    const payouts = await Payout.find({ deliveryBoy: req.params.id }).sort({ createdAt: -1 });
+    res.json(payouts);
+});
+
+exports.deliveryBoyOrders = asyncHandler(async (req, res) => {
+    const orders = await Order.find({ deliveryBoy: req.params.id })
+        .sort({ createdAt: -1 })
+        .limit(50)
+        .populate('user', 'name email phone');
+    res.json(orders);
+});
+
+
+// Full detail for a single delivery partner: profile, earnings breakdown, bonus tiers, recent deliveries, and payout history.
+// Used by Admin → Users → "View Details" when the account is a delivery partner.
+exports.getDeliveryBoyDetail = asyncHandler(async (req, res) => {
+    const boy = await User.findOne({ _id: req.params.id, role: 'delivery' }).select('-password');
+    if (!boy) throw httpError(404, 'Delivery partner not found');
+
+    const [delivered, activeOrders, payouts] = await Promise.all([
+        Order.find({ deliveryBoy: boy._id, deliveryStatus: 'delivered' }).select('deliveryEarning deliveredAt').sort({ deliveredAt: -1 }),
+        Order.countDocuments({ deliveryBoy: boy._id, deliveryStatus: { $in: ['assigned', 'accepted', 'picked_up', 'out_for_delivery'] } }),
+        Payout.find({ deliveryBoy: boy._id }).sort({ createdAt: -1 }),
+    ]);
+
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const startOfWeek = new Date(startOfToday);
+    startOfWeek.setDate(startOfWeek.getDate() - startOfWeek.getDay());
+    const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+
+    const sum = (list) => list.reduce((s, o) => s + (o.deliveryEarning || 0), 0);
+    const todayOrders = delivered.filter((o) => o.deliveredAt >= startOfToday);
+    const weekOrders = delivered.filter((o) => o.deliveredAt >= startOfWeek);
+
+    const monthlySalary = boy.monthlySalary || 0;
+    const salaryEarnedThisMonth = Math.round(monthlySalary * (now.getDate() / daysInMonth));
+    const deliveryEarnings = sum(delivered);
+    const totalEarned = deliveryEarnings + salaryEarnedThisMonth;
+    const totalPaid = payouts.reduce((s, p) => s + p.amount, 0);
+
+    const tiers = DAILY_BONUS_TIERS.map((t) => ({ ...t, achieved: todayOrders.length >= t.orders }));
+    const earnedTiers = tiers.filter((t) => t.achieved);
+    const todayBonus = earnedTiers.length ? earnedTiers[earnedTiers.length - 1].bonus : 0;
+
+    res.json({
+        boy,
+        activeOrders,
+        monthlySalary,
+        salaryEarnedThisMonth,
+        deliveryEarnings,
+        totalEarned,
+        totalPaid,
+        pendingPayout: Math.max(0, totalEarned - totalPaid),
+        today: { orders: todayOrders.length, earning: sum(todayOrders), bonus: todayBonus },
+        week: { orders: weekOrders.length, earning: sum(weekOrders) },
+        tiers,
+        recentDeliveries: delivered.slice(0, 15).map((o) => ({ orderId: o._id, at: o.deliveredAt, earning: o.deliveryEarning })),
+        payouts,
+    });
+});
+
+
+
+
+/* ---------------- PAYMENTS LEDGER ---------------- */
+
+const PAY_SORTS = {
+    newest: { createdAt: -1 },
+    oldest: { createdAt: 1 },
+    'amount-desc': { totalPrice: -1, createdAt: -1 },
+    'amount-asc': { totalPrice: 1, createdAt: -1 },
+};
+
+// Shared expression helpers for the summary aggregation.
+const IS_COD = { $eq: ['$paymentMethod', 'cod'] };
+const IS_PAID = { $eq: ['$isPaid', true] };
+const IS_CANCELLED = { $eq: ['$status', 'Cancelled'] };
+const IS_PENDING_PAY = { $eq: ['$status', 'Pending Payment'] };
+const not = (x) => ({ $not: [x] });
+const both = (...xs) => ({ $and: xs });
+const countIf = (cond) => ({ $sum: { $cond: [cond, 1, 0] } });
+const sumIf = (cond) => ({ $sum: { $cond: [cond, '$totalPrice', 0] } });
+
+const PAID_COND = both(IS_PAID, not(IS_CANCELLED));
+const DUE_COND = both(IS_COD, not(IS_PAID), not(IS_CANCELLED), not(IS_PENDING_PAY));
+const PENDING_COND = both(not(IS_COD), not(IS_PAID), IS_PENDING_PAY);
+
+// Builds the Mongo filter from the query string used by the Payments page.
+const buildPaymentFilter = async ({ method, pstatus, from, to, q }) => {
+    const and = [];
+
+    if (method === 'online') and.push({ paymentMethod: { $ne: 'cod' } });
+    if (method === 'cod') and.push({ paymentMethod: 'cod' });
+    if (method === 'upi') and.push({ paymentMethod: 'cod' }, { 'doorPayment.method': 'upi' });
+    if (method === 'cash') and.push({ paymentMethod: 'cod' }, { 'doorPayment.method': 'cash' });
+
+    // Abandoned online checkouts ("Pending Payment") are hidden from the default list.
+    if (pstatus === 'paid') and.push({ isPaid: true, status: { $ne: 'Cancelled' } });
+    else if (pstatus === 'due') and.push({ paymentMethod: 'cod', isPaid: false, status: { $nin: ['Cancelled', 'Pending Payment'] } });
+    else if (pstatus === 'pending') and.push({ paymentMethod: { $ne: 'cod' }, isPaid: false, status: 'Pending Payment' });
+    else if (pstatus === 'cancelled') and.push({ status: 'Cancelled' });
+    else and.push({ status: { $ne: 'Pending Payment' } });
+
+    // Dates are interpreted in IST, the same way the rest of the admin panel does.
+    const createdAt = {};
+    if (from && /^\d{4}-\d{2}-\d{2}$/.test(from)) createdAt.$gte = dayRange(from).$gte;
+    if (to && /^\d{4}-\d{2}-\d{2}$/.test(to)) createdAt.$lt = dayRange(to).$lt;
+    if (Object.keys(createdAt).length) and.push({ createdAt });
+
+    const term = String(q || '').trim();
+    if (term) {
+        const rx = esc(term);
+        const users = await User.find({
+            $or: [
+                { name: { $regex: rx, $options: 'i' } },
+                { email: { $regex: rx, $options: 'i' } },
+                { phone: { $regex: rx } },
+            ],
+        })
+            .select('_id')
+            .limit(100);
+
+        and.push({
+            $or: [
+                { user: { $in: users.map((u) => u._id) } },
+                { $expr: { $regexMatch: { input: { $toString: '$_id' }, regex: rx, options: 'i' } } },
+                { 'doorPayment.paymentId': { $regex: rx, $options: 'i' } },
+                { 'doorPayment.qrId': { $regex: rx, $options: 'i' } },
+                { razorpayPaymentId: { $regex: rx, $options: 'i' } },
+            ],
+        });
+    }
+
+    return and.length ? { $and: and } : {};
+};
+
+const methodOf = (o) => {
+    if (o.paymentMethod !== 'cod') return { key: 'online', label: 'Online (Razorpay)' };
+    if (o.doorPayment?.method === 'upi') return { key: 'upi', label: 'COD · UPI QR' };
+    if (o.doorPayment?.method === 'cash') return { key: 'cash', label: 'COD · Cash' };
+    return { key: 'cod', label: 'Cash on delivery' };
+};
+
+const stateOf = (o) => {
+    if (o.status === 'Cancelled') return { key: 'cancelled', label: 'Cancelled' };
+    if (o.isPaid) return { key: 'paid', label: 'Paid' };
+    if (o.paymentMethod === 'cod') return { key: 'due', label: 'Due on delivery' };
+    return { key: 'pending', label: 'Awaiting payment' };
+};
+
+const toPaymentRow = (o) => ({
+    _id: String(o._id),
+    code: String(o._id).slice(-6).toUpperCase(),
+    createdAt: o.createdAt,
+    paidAt: o.paidAt || null,
+    totalPrice: o.totalPrice || 0,
+    shippingPrice: o.shippingPrice || 0,
+    status: o.status,
+    isPaid: !!o.isPaid,
+    method: methodOf(o),
+    state: stateOf(o),
+    reference: o.doorPayment?.paymentId || o.razorpayPaymentId || o.doorPayment?.qrId || '',
+    customer: {
+        name: o.user?.name || o.shippingAddress?.name || 'Customer',
+        email: o.user?.email || '',
+        phone: o.shippingAddress?.phone || o.user?.phone || '',
+    },
+    items: (o.items || []).map((i) => ({
+        name: i.name,
+        qty: i.qty || 1,
+        price: i.price || 0,
+        image: i.image || '',
+    })),
+});
+
+exports.listPayments = asyncHandler(async (req, res) => {
+    const query = {
+        method: String(req.query.method || ''),
+        pstatus: String(req.query.pstatus || ''),
+        from: String(req.query.from || ''),
+        to: String(req.query.to || ''),
+        q: String(req.query.q || ''),
+    };
+    const sort = PAY_SORTS[req.query.sort] ? req.query.sort : 'newest';
+    const limit = Math.min(1000, Math.max(1, parseInt(req.query.limit, 10) || 15));
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+
+    const filter = await buildPaymentFilter(query);
+
+    const [orders, total, agg] = await Promise.all([
+        Order.find(filter)
+            .sort(PAY_SORTS[sort])
+            .skip((page - 1) * limit)
+            .limit(limit)
+            .populate('user', 'name email phone'),
+        Order.countDocuments(filter),
+        Order.aggregate([
+            { $match: filter },
+            {
+                $group: {
+                    _id: null,
+                    count: { $sum: 1 },
+                    collected: sumIf(PAID_COND),
+                    due: sumIf(DUE_COND),
+                    paidCount: countIf(PAID_COND),
+                    dueCount: countIf(DUE_COND),
+                    pendingCount: countIf(PENDING_COND),
+                    cancelledCount: countIf(IS_CANCELLED),
+                    online: countIf(not(IS_COD)),
+                    cod: countIf(IS_COD),
+                    upi: countIf(both(IS_COD, { $eq: ['$doorPayment.method', 'upi'] })),
+                    cash: countIf(both(IS_COD, { $eq: ['$doorPayment.method', 'cash'] })),
+                },
+            },
+        ]),
+    ]);
+
+    const s = agg[0] || {};
+
+    res.json({
+        items: orders.map(toPaymentRow),
+        total,
+        pages: Math.max(1, Math.ceil(total / limit)),
+        summary: {
+            count: s.count || 0,
+            collected: s.collected || 0,
+            due: s.due || 0,
+            byState: {
+                paid: s.paidCount || 0,
+                due: s.dueCount || 0,
+                pending: s.pendingCount || 0,
+                cancelled: s.cancelledCount || 0,
+            },
+            byMethod: {
+                online: s.online || 0,
+                cod: s.cod || 0,
+                upi: s.upi || 0,
+                cash: s.cash || 0,
+            },
+        },
+    });
 });

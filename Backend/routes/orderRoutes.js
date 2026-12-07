@@ -7,6 +7,7 @@ router.post('/', c.createOrder);
 router.post('/verify', c.verifyPayment);
 router.get('/mine', c.myOrders);
 router.get('/:id', c.getOrder);
+router.get('/:id/track', protect, c.trackOrder);
 
 
 

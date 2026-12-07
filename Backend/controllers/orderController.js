@@ -5,6 +5,7 @@ const Product = require('../models/Product');
 const StockLog = require('../models/StockLog');
 const { isName, isPhone } = require('../utils/validate');
 const { asyncHandler, httpError } = require('../middleware/error');
+const { geocodePincode } = require('../utils/geocode');
 
 const razorpay = () => new Razorpay({ key_id: process.env.RAZORPAY_KEY_ID, key_secret: process.env.RAZORPAY_KEY_SECRET });
 
@@ -42,6 +43,12 @@ exports.createOrder = asyncHandler(async (req, res) => {
         pincode: String(a.pincode || '').trim(),
         addressType: ['Home', 'Work', 'Other'].includes(a.addressType) ? a.addressType : 'Home',
     };
+    // Best-effort: adds map coordinates to the address, so delivery tracking can show it correctly.
+    const coords = await geocodePincode(addr.pincode).catch(() => null);
+    if (coords) {
+        addr.lat = coords.lat;
+        addr.lng = coords.lng;
+    }
     if (!/^[1-9]\d{5}$/.test(addr.pincode) || addr.city.length < 2 || addr.state.length < 2) {
         throw httpError(400, 'Please choose a valid delivery location before placing the order');
     }
@@ -115,4 +122,29 @@ exports.getOrder = asyncHandler(async (req, res) => {
     res.json(o);
 });
 
+
+// Customer-facing order tracking: status timeline + live delivery partner location.
+exports.trackOrder = asyncHandler(async (req, res) => {
+    const order = await Order.findById(req.params.id).populate('deliveryBoy', 'name phone vehicleNumber location');
+    if (!order) throw httpError(404, 'Order not found');
+    if (String(order.user) !== String(req.user._id) && req.user.role !== 'admin') {
+        throw httpError(403, 'You are not allowed to view this order');
+    }
+
+    res.json({
+        status: order.status,
+        deliveryStatus: order.deliveryStatus,
+        deliveryHistory: order.deliveryHistory,
+        shippingAddress: order.shippingAddress,
+        deliveryBoy: order.deliveryBoy
+            ? {
+                name: order.deliveryBoy.name,
+                phone: order.deliveryBoy.phone,
+                vehicleNumber: order.deliveryBoy.vehicleNumber,
+                location: order.deliveryBoy.location,
+            }
+            : null,
+        warehouse: require('../config/shop').WAREHOUSE,
+    });
+});
 

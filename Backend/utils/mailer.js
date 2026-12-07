@@ -119,3 +119,80 @@ exports.sendReplyMail = async ({ to, name, topic, original, reply, adminName, id
     });
     return { sent: true };
 };
+
+
+// Emails the delivery confirmation OTP to the customer when the order goes "Out for delivery".
+exports.sendDeliveryOtpMail = async ({ to, name, orderId, otp }) => {
+    const first = (name || 'there').split(' ')[0];
+    const text = [
+        `Hi ${first},`,
+        '',
+        `Your order #${orderId} is out for delivery.`,
+        '',
+        `Please share this OTP with the delivery partner once your order arrives, to confirm you have received it: ${otp}`,
+        '',
+        `Do not share this OTP before your order physically arrives.`,
+        '',
+        `Regards,`,
+        `Balothia Refrigeration`,
+    ].join('\n');
+
+    if (!configured()) {
+        console.log(`\n[DELIVERY OTP EMAIL - SMTP not set] To: ${to}\nOrder: ${orderId}\nOTP: ${otp}\n`);
+        return { sent: false };
+    }
+
+    await getTransporter().sendMail({
+        from: process.env.MAIL_FROM || process.env.SMTP_USER,
+        to,
+        subject: `Your order #${orderId} is out for delivery - OTP inside`,
+        text,
+        html: `
+      <div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden">
+        <div style="background:#0b2a5b;color:#fff;padding:18px 24px;font-size:20px;font-weight:bold">BALOTHIA <span style="font-size:11px;letter-spacing:3px;color:#fb923c">REFRIGERATION</span></div>
+        <div style="padding:24px;color:#1e293b;line-height:1.6">
+          <p>Hi ${first},</p>
+          <p>Your order <b>#${orderId}</b> is out for delivery.</p>
+          <p>Please share this OTP with the delivery partner <b>only once your order arrives</b>, to confirm receipt:</p>
+          <div style="text-align:center;margin:24px 0">
+            <span style="display:inline-block;background:#f1f5f9;border:1px dashed #94a3b8;border-radius:10px;padding:12px 28px;font-size:26px;font-weight:bold;letter-spacing:8px;color:#0b2a5b">${otp}</span>
+          </div>
+          <p style="font-size:13px;color:#64748b">Do not share this OTP before your order physically arrives at your doorstep.</p>
+          <p style="font-size:13px;color:#64748b;margin-top:18px">Regards,<br>Balothia Refrigeration</p>
+        </div>
+      </div>`,
+    });
+    return { sent: true };
+};
+
+
+exports.sendDeliveryCredentialsMail = async ({ to, name, email, password }) => {
+    const loginUrl = `${(process.env.CLIENT_URL || '').split(',')[0].trim()}/login`;
+    const text = [
+        `Hi ${name},`,
+        '',
+        `Your Balothia Refrigeration delivery partner account is ready.`,
+        '',
+        `Login page: ${loginUrl}`,
+        `Email: ${email}`,
+        `Password: ${password}`,
+        '',
+        `Please log in and change your password from your profile once you sign in.`,
+        '',
+        `Regards,`,
+        `Balothia Refrigeration`,
+    ].join('\n');
+
+    if (!configured()) {
+        console.log(`\n[DELIVERY CREDENTIALS - SMTP not set] To: ${to}\n${text}\n`);
+        return { sent: false };
+    }
+
+    await getTransporter().sendMail({
+        from: process.env.MAIL_FROM || process.env.SMTP_USER,
+        to,
+        subject: 'Your Balothia Refrigeration delivery partner login details',
+        text,
+    });
+    return { sent: true };
+};

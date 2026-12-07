@@ -1,4 +1,3 @@
-
 const dns = require('dns');
 dns.setServers(['8.8.8.8', '8.8.4.4']);
 
@@ -24,14 +23,16 @@ app.use(
         credentials: true,
     })
 );
-
-// The body parser must come before the routes, because the limiters read req.body.email.
-app.use(express.json({ limit: '1mb' }));
 app.use(morgan('dev'));
 
-app.get('/api/health', (req, res) =>
-    res.json({ ok: true, message: 'Server is running successfully!' })
-);
+// Webhooks MUST be mounted before express.json().
+// The webhook router uses express.raw() to read the untouched body for signature verification.
+app.use('/api/webhooks', require('./routes/webhookRoutes'));
+
+// Every other route gets the normal JSON parser (only once).
+app.use(express.json({ limit: '1mb' }));
+
+app.get('/api/health', (req, res) => res.json({ ok: true, message: 'Server is running successfully!' }));
 
 app.use('/api/auth', require('./routes/authRoutes'));
 app.use('/api/categories', require('./routes/categoryRoutes'));
@@ -42,6 +43,7 @@ app.use('/api/contact', require('./routes/contactRoutes'));
 app.use('/api/support', require('./routes/supportRoutes'));
 app.use('/api/location', require('./routes/locationRoutes'));
 app.use('/api/addresses', require('./routes/addressRoutes'));
+app.use('/api/delivery', require('./routes/deliveryRoutes'));
 app.use('/api/admin', require('./routes/adminRoutes'));
 
 app.use(notFound);

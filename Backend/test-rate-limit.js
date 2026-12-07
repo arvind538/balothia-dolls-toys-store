@@ -1,5 +1,4 @@
-// test-rate-limit.js
-// Usage: node test-rate-limit.js
+
 const URL = 'http://localhost:5000/api/auth/login';
 
 (async () => {
