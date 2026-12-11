@@ -2,40 +2,60 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { api } from '@/lib/api';
+import { dropSocket } from '@/lib/socket';
 
 const Ctx = createContext(null);
 export const useAuth = () => useContext(Ctx);
+
+const TOKEN_KEY = 'bt_token';
 
 export function AuthProvider({ children }) {
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
 
+    // Restore the session on page load. /auth/me must return vehicleType for delivery partners.
     useEffect(() => {
-        const t = localStorage.getItem('bt_token');
-        if (!t) { setLoading(false); return; }
+        const t = localStorage.getItem(TOKEN_KEY);
+        if (!t) {
+            setLoading(false);
+            return;
+        }
         api('/auth/me')
             .then((d) => setUser(d.user))
-            .catch((e) => { if (e.status === 401) localStorage.removeItem('bt_token'); })
+            .catch((e) => {
+                if (e.status === 401) localStorage.removeItem(TOKEN_KEY);
+            })
             .finally(() => setLoading(false));
     }, []);
 
+    // The API helper fires this when the server says the token is no longer valid.
     useEffect(() => {
-        const out = () => setUser(null);
+        const out = () => {
+            dropSocket();
+            setUser(null);
+        };
         window.addEventListener('bt:unauthorized', out);
         return () => window.removeEventListener('bt:unauthorized', out);
     }, []);
 
     const save = (d) => {
-        localStorage.setItem('bt_token', d.token);
+        localStorage.setItem(TOKEN_KEY, d.token);
         setUser(d.user);
         return d.user;
     };
-    const login = async (email, password) => save(await api('/auth/login', { method: 'POST', body: { email, password }, auth: false }));
+
+    const login = async (email, password) =>
+        save(await api('/auth/login', { method: 'POST', body: { email, password }, auth: false }));
+
     const register = async (form) => save(await api('/auth/register', { method: 'POST', body: form, auth: false }));
+
+    // Single logout: closes the live socket and clears the session.
     const logout = () => {
-        localStorage.removeItem('bt_token');
+        dropSocket();
+        localStorage.removeItem(TOKEN_KEY);
         setUser(null);
     };
+
     const updateUser = (patch) => setUser((u) => ({ ...u, ...patch }));
 
     const isWished = (id) => !!user?.wishlist?.some((x) => (x._id || x) === id);

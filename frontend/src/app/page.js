@@ -383,11 +383,14 @@ export default function Home() {
 
       {/* Shop By Category */}
       <section className="wrap pb-8 pt-6 sm:pb-10">
-        <h2 className="mb-6 text-center text-xl font-extrabold text-slate-900 sm:text-2xl">
+        <h2 className="mb-4 text-center text-xl font-extrabold text-slate-900 sm:text-2xl">
           Shop By Category
         </h2>
+        <h2 className="mt-4  pb-4 text-sm text-slate-500 sm:text-base text-center">
+          Age-appropriate toys that grow with your child, from first rattles to advanced kits
+        </h2>
 
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-6 lg:gap-8">
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-6 lg:gap-8 m-5 p-5">
           {CATEGORY_ITEMS.map((item) => (
             <Link
               key={item.title}
@@ -435,6 +438,9 @@ export default function Home() {
       <section className="wrap pb-12 pt-6 sm:pt-8">
         <h2 className="mb-6 text-center text-xl font-extrabold text-slate-900 sm:text-2xl">
           Shop By Age
+        </h2>
+        <h2 className="mt-2 text-sm text-slate-500 sm:text-base text-center">
+          Age-appropriate toys that grow with your child, from first rattles to advanced kits
         </h2>
 
         <div className="no-scrollbar -mx-3 flex gap-4 overflow-x-auto px-4 pt-2 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-5 sm:overflow-visible sm:px-0 md:grid-cols-5 md:gap-6">

@@ -6,6 +6,7 @@ const StockLog = require('../models/StockLog');
 const { isName, isPhone } = require('../utils/validate');
 const { asyncHandler, httpError } = require('../middleware/error');
 const { geocodePincode } = require('../utils/geocode');
+const { WAREHOUSE } = require('../config/shop');
 
 const razorpay = () => new Razorpay({ key_id: process.env.RAZORPAY_KEY_ID, key_secret: process.env.RAZORPAY_KEY_SECRET });
 
@@ -124,27 +125,59 @@ exports.getOrder = asyncHandler(async (req, res) => {
 
 
 // Customer-facing order tracking: status timeline + live delivery partner location.
-exports.trackOrder = asyncHandler(async (req, res) => {
-    const order = await Order.findById(req.params.id).populate('deliveryBoy', 'name phone vehicleNumber location');
-    if (!order) throw httpError(404, 'Order not found');
-    if (String(order.user) !== String(req.user._id) && req.user.role !== 'admin') {
-        throw httpError(403, 'You are not allowed to view this order');
-    }
+// exports.trackOrder = asyncHandler(async (req, res) => {
+//     const order = await Order.findById(req.params.id).populate('deliveryBoy', 'name phone vehicleNumber location');
+//     if (!order) throw httpError(404, 'Order not found');
+//     if (String(order.user) !== String(req.user._id) && req.user.role !== 'admin') {
+//         throw httpError(403, 'You are not allowed to view this order');
+//     }
 
+//     res.json({
+//         status: order.status,
+//         deliveryStatus: order.deliveryStatus,
+//         deliveryHistory: order.deliveryHistory,
+//         shippingAddress: order.shippingAddress,
+//         deliveryBoy: order.deliveryBoy
+//             ? {
+//                 name: order.deliveryBoy.name,
+//                 phone: order.deliveryBoy.phone,
+//                 vehicleNumber: order.deliveryBoy.vehicleNumber,
+//                 location: order.deliveryBoy.location,
+//             }
+//             : null,
+//         warehouse: require('../config/shop').WAREHOUSE,
+//     });
+// });
+
+
+exports.trackOrder = asyncHandler(async (req, res) => {
+    const order = await Order.findById(req.params.id).populate(
+        'deliveryBoy',
+        'name phone vehicleNumber vehicleType location'
+    );
+    if (!order) throw httpError(404, 'Order not found');
+
+    // Only the customer who placed the order (or an admin) can see its tracking.
+    const isOwner = String(order.user) === String(req.user._id);
+    if (!isOwner && req.user.role !== 'admin') throw httpError(403, 'You cannot view this order');
+
+    const b = order.deliveryBoy;
     res.json({
         status: order.status,
         deliveryStatus: order.deliveryStatus,
-        deliveryHistory: order.deliveryHistory,
+        deliveryHistory: order.deliveryHistory || [],
         shippingAddress: order.shippingAddress,
-        deliveryBoy: order.deliveryBoy
+        routeInfo: order.routeInfo || null,
+        warehouse: WAREHOUSE,
+        deliveryBoy: b
             ? {
-                name: order.deliveryBoy.name,
-                phone: order.deliveryBoy.phone,
-                vehicleNumber: order.deliveryBoy.vehicleNumber,
-                location: order.deliveryBoy.location,
+                name: b.name,
+                phone: b.phone,
+                vehicleNumber: b.vehicleNumber,
+                vehicleType: b.vehicleType || 'motorcycle',
+                location: b.location || null,
             }
             : null,
-        warehouse: require('../config/shop').WAREHOUSE,
     });
 });
 

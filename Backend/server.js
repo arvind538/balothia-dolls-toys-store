@@ -2,12 +2,14 @@ const dns = require('dns');
 dns.setServers(['8.8.8.8', '8.8.4.4']);
 
 require('dotenv').config();
+const http = require('http');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
 const connectDB = require('./config/db');
 const { notFound, errorHandler } = require('./middleware/error');
+const { initSocket } = require('./socket');
 
 connectDB();
 const app = express();
@@ -25,11 +27,9 @@ app.use(
 );
 app.use(morgan('dev'));
 
-// Webhooks MUST be mounted before express.json().
-// The webhook router uses express.raw() to read the untouched body for signature verification.
+// Webhooks first, so the raw body is still untouched for signature checks.
 app.use('/api/webhooks', require('./routes/webhookRoutes'));
 
-// Every other route gets the normal JSON parser (only once).
 app.use(express.json({ limit: '1mb' }));
 
 app.get('/api/health', (req, res) => res.json({ ok: true, message: 'Server is running successfully!' }));
@@ -44,6 +44,7 @@ app.use('/api/support', require('./routes/supportRoutes'));
 app.use('/api/location', require('./routes/locationRoutes'));
 app.use('/api/addresses', require('./routes/addressRoutes'));
 app.use('/api/delivery', require('./routes/deliveryRoutes'));
+app.use('/api/route', require('./routes/routeRoutes'));
 app.use('/api/admin', require('./routes/adminRoutes'));
 
 app.use(notFound);
@@ -51,6 +52,10 @@ app.use(errorHandler);
 
 const PORT = process.env.PORT || 5000;
 
-app.listen(PORT, () => {
+// Socket.IO needs the raw HTTP server, not just the Express app.
+const server = http.createServer(app);
+initSocket(server);
+
+server.listen(PORT, () => {
     console.log(`Server running on PORT: ${PORT}`);
 });

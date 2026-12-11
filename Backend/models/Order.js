@@ -52,6 +52,14 @@ const orderSchema = new mongoose.Schema(
             default: 'Placed',
         },
 
+        // Shop to customer road route, calculated once when the order is assigned
+        routeInfo: {
+            mode: { type: String, default: '' },
+            distanceM: { type: Number, default: 0 },
+            durationS: { type: Number, default: 0 },
+            updatedAt: { type: Date, default: null },
+        },
+
 
         // Delivery assignment and tracking.
         deliveryBoy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },

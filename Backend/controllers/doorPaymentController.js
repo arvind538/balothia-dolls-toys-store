@@ -1,7 +1,6 @@
 const Order = require('../models/Order');
 const { asyncHandler, httpError } = require('../middleware/error');
 const razorpay = require('../config/razorpay');
-
 const COLLECTABLE = ['picked_up', 'out_for_delivery'];
 const QR_VALID_MINUTES = 30;
 const shortId = (id) => String(id).slice(-6).toUpperCase();

@@ -11,6 +11,12 @@ const { isEmail, isPhone, isName, passwordError } = require('../utils/validate')
 const ContactMessage = require('../models/ContactMessage');
 const Payout = require('../models/Payout')
 const { DAILY_BONUS_TIERS } = require('../config/delivery');
+const { WAREHOUSE } = require('../config/shop');
+const { computeRoute } = require('../utils/googleRoutes');
+const VEHICLE_TYPES = ['cycle', 'motorcycle', 'car'];
+const { getPartnerEarnings } = require('../utils/partnerEarnings');
+
+
 
 const TZ = 'Asia/Kolkata';
 const EXCLUDED = ['Cancelled', 'Pending Payment'];
@@ -201,39 +207,116 @@ exports.uploadImages = asyncHandler(async (req, res) => {
 });
 
 
+// exports.listOrders = asyncHandler(async (req, res) => {
+//     const { status, date, month, q, page = 1, limit = 15 } = req.query;
+//     const f = {};
+//     if (req.query.deliveryBoy) f.deliveryBoy = req.query.deliveryBoy;
+//     if (status === 'pending') f.status = { $in: ['Placed', 'Processing'] };
+//     else if (status === 'counted') f.status = { $nin: EXCLUDED };
+//     else if (status) f.status = status;
+
+//     if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) { f.createdAt = dayRange(date); if (!status) f.status = { $nin: EXCLUDED }; }
+//     else if (month && /^\d{4}-\d{2}$/.test(month)) { f.createdAt = monthRange(month); if (!status) f.status = { $nin: EXCLUDED }; }
+
+//     if (q && q.trim()) {
+//         const rx = esc(q.trim());
+//         const users = await User.find({ $or: [{ name: { $regex: rx, $options: 'i' } }, { email: { $regex: rx, $options: 'i' } }] }).select('_id').limit(50);
+//         f.$or = [
+//             { user: { $in: users.map((u) => u._id) } },
+//             { $expr: { $regexMatch: { input: { $toString: '$_id' }, regex: rx, options: 'i' } } },
+//         ];
+//     }
+
+//     const [items, total] = await Promise.all([
+//         Order.find(f).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(+limit).populate('user', 'name email'),
+//         Order.countDocuments(f),
+//     ]);
+//     res.json({ items, total, pages: Math.ceil(total / limit) });
+// });
+
+
 exports.listOrders = asyncHandler(async (req, res) => {
     const { status, date, month, q, page = 1, limit = 15 } = req.query;
+    const lim = Math.min(100, Math.max(1, parseInt(limit, 10) || 15));
+    const pg = Math.max(1, parseInt(page, 10) || 1);
+
     const f = {};
     if (req.query.deliveryBoy) f.deliveryBoy = req.query.deliveryBoy;
     if (status === 'pending') f.status = { $in: ['Placed', 'Processing'] };
     else if (status === 'counted') f.status = { $nin: EXCLUDED };
     else if (status) f.status = status;
 
-    if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) { f.createdAt = dayRange(date); if (!status) f.status = { $nin: EXCLUDED }; }
-    else if (month && /^\d{4}-\d{2}$/.test(month)) { f.createdAt = monthRange(month); if (!status) f.status = { $nin: EXCLUDED }; }
+    if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        f.createdAt = dayRange(date);
+        if (!status) f.status = { $nin: EXCLUDED };
+    } else if (month && /^\d{4}-\d{2}$/.test(month)) {
+        f.createdAt = monthRange(month);
+        if (!status) f.status = { $nin: EXCLUDED };
+    }
 
     if (q && q.trim()) {
         const rx = esc(q.trim());
-        const users = await User.find({ $or: [{ name: { $regex: rx, $options: 'i' } }, { email: { $regex: rx, $options: 'i' } }] }).select('_id').limit(50);
+        const users = await User.find({
+            $or: [
+                { name: { $regex: rx, $options: 'i' } },
+                { email: { $regex: rx, $options: 'i' } },
+                { phone: { $regex: rx } },
+            ],
+        })
+            .select('_id')
+            .limit(50);
         f.$or = [
             { user: { $in: users.map((u) => u._id) } },
             { $expr: { $regexMatch: { input: { $toString: '$_id' }, regex: rx, options: 'i' } } },
         ];
     }
 
-    const [items, total] = await Promise.all([
-        Order.find(f).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(+limit).populate('user', 'name email'),
+    const [items, total, statusAgg] = await Promise.all([
+        Order.find(f)
+            .sort({ createdAt: -1 })
+            .skip((pg - 1) * lim)
+            .limit(lim)
+            .populate('user', 'name email')
+            .populate('deliveryBoy', 'name phone vehicleNumber vehicleType location'),
         Order.countDocuments(f),
+        // Counts for every status across the whole store, so the tabs are always correct.
+        Order.aggregate([{ $group: { _id: '$status', n: { $sum: 1 } } }]),
     ]);
-    res.json({ items, total, pages: Math.ceil(total / limit) });
+
+    res.json({
+        items,
+        total,
+        pages: Math.max(1, Math.ceil(total / lim)),
+        statusCounts: Object.fromEntries(statusAgg.map((s) => [s._id, s.n])),
+        warehouse: WAREHOUSE,
+    });
 });
+
+// exports.getOrder = asyncHandler(async (req, res) => {
+//     const o = await Order.findById(req.params.id)
+//         .populate('user', 'name email phone role')
+//         .populate('deliveryBoy', 'name phone vehicleNumber vehicleType location');
+//     if (!o) throw httpError(404, 'Order not found');
+//     res.json(o);
+// });
 
 
 exports.getOrder = asyncHandler(async (req, res) => {
-    const o = await Order.findById(req.params.id).populate('user', 'name email phone role');
+    const o = await Order.findById(req.params.id)
+        .populate('user', 'name email phone role')
+        .populate('deliveryBoy', 'name phone vehicleNumber vehicleType location');
     if (!o) throw httpError(404, 'Order not found');
-    res.json(o);
+    res.json({ ...o.toObject(), warehouse: WAREHOUSE });
 });
+
+
+
+
+// exports.getOrder = asyncHandler(async (req, res) => {
+//     const o = await Order.findById(req.params.id).populate('user', 'name email phone role');
+//     if (!o) throw httpError(404, 'Order not found');
+//     res.json(o);
+// });
 
 // exports.getOrder = asyncHandler(async (req, res) => {
 //     const o = await Order.findById(req.params.id).populate('user', 'name email phone role');
@@ -387,38 +470,73 @@ exports.deleteUser = asyncHandler(async (req, res) => {
 
 // --- Delivery partner management ---
 
+// exports.listDeliveryBoys = asyncHandler(async (req, res) => {
+//     const boys = await User.find({ role: 'delivery' }).select('-password').sort({ createdAt: -1 });
+
+//     // For each delivery partner, how many orders are currently with them (useful for the admin to balance the load).
+//     const counts = await Order.aggregate([
+//         { $match: { deliveryBoy: { $ne: null }, deliveryStatus: { $in: ['assigned', 'accepted', 'picked_up', 'out_for_delivery'] } } },
+//         { $group: { _id: '$deliveryBoy', n: { $sum: 1 } } },
+//     ]);
+//     const countMap = Object.fromEntries(counts.map((c) => [String(c._id), c.n]));
+
+//     res.json(boys.map((b) => ({ ...b.toObject(), activeOrders: countMap[String(b._id)] || 0 })));
+// });
+
 exports.listDeliveryBoys = asyncHandler(async (req, res) => {
     const boys = await User.find({ role: 'delivery' }).select('-password').sort({ createdAt: -1 });
 
-    // For each delivery partner, how many orders are currently with them (useful for the admin to balance the load).
+    // Orders currently with each partner (used for load balancing).
     const counts = await Order.aggregate([
-        { $match: { deliveryBoy: { $ne: null }, deliveryStatus: { $in: ['assigned', 'accepted', 'picked_up', 'out_for_delivery'] } } },
+        {
+            $match: {
+                deliveryBoy: { $ne: null },
+                deliveryStatus: { $in: ['assigned', 'accepted', 'picked_up', 'out_for_delivery'] },
+            },
+        },
         { $group: { _id: '$deliveryBoy', n: { $sum: 1 } } },
     ]);
     const countMap = Object.fromEntries(counts.map((c) => [String(c._id), c.n]));
 
-    res.json(boys.map((b) => ({ ...b.toObject(), activeOrders: countMap[String(b._id)] || 0 })));
+    // Earnings, bonus and payouts from the shared calculation.
+    const earnings = await getPartnerEarnings(boys);
+
+    res.json(
+        boys.map((b) => {
+            const id = String(b._id);
+            return {
+                ...b.toObject(),
+                activeOrders: countMap[id] || 0,
+                ...earnings[id],
+            };
+        })
+    );
 });
+
+// Same data as listDeliveryBoys. Kept as an alias so older routes keep working.
+exports.listDeliveryBoysWithEarnings = exports.listDeliveryBoys;
 
 
 
 exports.createDeliveryBoy = asyncHandler(async (req, res) => {
-    const { name, email, phone, password, vehicleNumber, monthlySalary } = req.body;
+    const { name, email, phone, password, vehicleNumber, monthlySalary, vehicleType } = req.body;
     if (!name || !email || !phone || !password) throw httpError(400, 'Name, email, phone and password are required');
     if (password.length < 6) throw httpError(400, 'Password must be at least 6 characters');
 
-    const exists = await User.findOne({ email: email.toLowerCase().trim() });
-    if (exists) throw httpError(400, 'A user with this email already exists');
+    const cleanEmail = email.toLowerCase().trim();
+    if (await User.findOne({ email: cleanEmail })) throw httpError(400, 'A user with this email already exists');
 
     const boy = await User.create({
         name: name.trim(),
-        email: email.toLowerCase().trim(),
+        email: cleanEmail,
         phone: String(phone).trim(),
         password,
         role: 'delivery',
         vehicleNumber: vehicleNumber || '',
+        vehicleType: VEHICLE_TYPES.includes(vehicleType) ? vehicleType : 'motorcycle',
         monthlySalary: Math.max(0, Number(monthlySalary) || 0),
     });
+
     res.status(201).json({ ...boy.toObject(), password: undefined });
 });
 
@@ -428,16 +546,18 @@ exports.updateDeliveryBoy = asyncHandler(async (req, res) => {
     const boy = await User.findOne({ _id: req.params.id, role: 'delivery' });
     if (!boy) throw httpError(404, 'Delivery partner not found');
 
-    const { name, phone, vehicleNumber, isAvailable, password, monthlySalary } = req.body;
+    const { name, phone, vehicleNumber, isAvailable, password, monthlySalary, vehicleType } = req.body;
     if (name) boy.name = name.trim();
     if (phone) boy.phone = String(phone).trim();
     if (vehicleNumber !== undefined) boy.vehicleNumber = vehicleNumber;
     if (isAvailable !== undefined) boy.isAvailable = !!isAvailable;
     if (monthlySalary !== undefined) boy.monthlySalary = Math.max(0, Number(monthlySalary) || 0);
+    if (VEHICLE_TYPES.includes(vehicleType)) boy.vehicleType = vehicleType;
     if (password) {
         if (password.length < 6) throw httpError(400, 'Password must be at least 6 characters');
-        boy.password = password;
+        boy.password = password; // the User model's pre-save hook hashes this
     }
+
     await boy.save();
     res.json({ ...boy.toObject(), password: undefined });
 });
@@ -455,6 +575,24 @@ exports.removeDeliveryBoy = asyncHandler(async (req, res) => {
 
 // --- Assigning an order to a delivery partner ---
 
+// exports.assignDelivery = asyncHandler(async (req, res) => {
+//     const { deliveryBoyId } = req.body;
+//     const order = await Order.findById(req.params.id);
+//     if (!order) throw httpError(404, 'Order not found');
+
+//     const boy = await User.findOne({ _id: deliveryBoyId, role: 'delivery' });
+//     if (!boy) throw httpError(404, 'Delivery partner not found');
+
+//     order.deliveryBoy = boy._id;
+//     order.deliveryStatus = 'assigned';
+//     order.assignedAt = new Date();
+//     order.deliveryHistory.push({ status: 'assigned', note: `Assigned to ${boy.name}` });
+//     await order.save();
+
+//     res.json({ message: `Order assigned to ${boy.name}`, order });
+// });
+
+
 exports.assignDelivery = asyncHandler(async (req, res) => {
     const { deliveryBoyId } = req.body;
     const order = await Order.findById(req.params.id);
@@ -467,8 +605,32 @@ exports.assignDelivery = asyncHandler(async (req, res) => {
     order.deliveryStatus = 'assigned';
     order.assignedAt = new Date();
     order.deliveryHistory.push({ status: 'assigned', note: `Assigned to ${boy.name}` });
-    await order.save();
 
+    // Road route from the shop to the customer, for this rider's vehicle type.
+    // If Google is unavailable, routeInfo stays as it was and the screens use the straight-line fallback.
+    const addr = order.shippingAddress || {};
+    const lat = Number(addr.lat);
+    const lng = Number(addr.lng);
+    const hasCoords =
+        addr.lat != null && addr.lng != null && Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0);
+
+    if (hasCoords) {
+        const route = await computeRoute({
+            origin: WAREHOUSE,
+            destination: { lat, lng },
+            mode: boy.vehicleType || 'motorcycle',
+        });
+        if (route) {
+            order.routeInfo = {
+                mode: route.mode,
+                distanceM: route.distanceM,
+                durationS: route.durationS,
+                updatedAt: new Date(),
+            };
+        }
+    }
+
+    await order.save();
     res.json({ message: `Order assigned to ${boy.name}`, order });
 });
 
@@ -499,18 +661,52 @@ exports.sendDeliveryCredentials = asyncHandler(async (req, res) => {
     });
 });
 
+// exports.trackOrderAdmin = asyncHandler(async (req, res) => {
+//     const order = await Order.findById(req.params.id).populate('deliveryBoy', 'name phone vehicleNumber location');
+//     if (!order) throw httpError(404, 'Order not found');
+//     res.json({
+//         status: order.status,
+//         deliveryStatus: order.deliveryStatus,
+//         deliveryHistory: order.deliveryHistory,
+//         shippingAddress: order.shippingAddress,
+//         deliveryBoy: order.deliveryBoy
+//             ? { name: order.deliveryBoy.name, phone: order.deliveryBoy.phone, vehicleNumber: order.deliveryBoy.vehicleNumber, location: order.deliveryBoy.location }
+//             : null,
+//         warehouse: require('../config/shop').WAREHOUSE,
+//     });
+// });
+
 exports.trackOrderAdmin = asyncHandler(async (req, res) => {
-    const order = await Order.findById(req.params.id).populate('deliveryBoy', 'name phone vehicleNumber location');
+    const order = await Order.findById(req.params.id).populate(
+        'deliveryBoy',
+        'name phone vehicleNumber vehicleType location'
+    );
     if (!order) throw httpError(404, 'Order not found');
+
+    const b = order.deliveryBoy;
+
     res.json({
         status: order.status,
         deliveryStatus: order.deliveryStatus,
         deliveryHistory: order.deliveryHistory,
         shippingAddress: order.shippingAddress,
-        deliveryBoy: order.deliveryBoy
-            ? { name: order.deliveryBoy.name, phone: order.deliveryBoy.phone, vehicleNumber: order.deliveryBoy.vehicleNumber, location: order.deliveryBoy.location }
+        routeInfo: order.routeInfo || null,
+        payment: {
+            method: order.paymentMethod,
+            isPaid: !!order.isPaid,
+            totalPrice: order.totalPrice || 0,
+        },
+        deliveryBoy: b
+            ? {
+                _id: String(b._id),
+                name: b.name,
+                phone: b.phone,
+                vehicleNumber: b.vehicleNumber,
+                vehicleType: b.vehicleType || 'motorcycle',
+                location: b.location || null,
+            }
             : null,
-        warehouse: require('../config/shop').WAREHOUSE,
+        warehouse: WAREHOUSE,
     });
 });
 
@@ -560,15 +756,40 @@ exports.listDeliveryBoysWithEarnings = asyncHandler(async (req, res) => {
 });
 
 exports.recordPayout = asyncHandler(async (req, res) => {
-    const { amount, note } = req.body;
-    const amt = Number(amount);
-    if (!amt || amt <= 0) throw httpError(400, 'Please enter a valid payout amount');
+    const amt = Math.round(Number(req.body.amount));
+    if (!Number.isFinite(amt) || amt <= 0) throw httpError(400, 'Please enter a valid payout amount');
+
+    const note = String(req.body.note || '').trim().slice(0, 200);
 
     const boy = await User.findOne({ _id: req.params.id, role: 'delivery' });
     if (!boy) throw httpError(404, 'Delivery partner not found');
 
-    const payout = await Payout.create({ deliveryBoy: boy._id, amount: amt, note: note || '', paidBy: req.user._id });
-    res.status(201).json({ message: `Payout of ₹${amt} recorded for ${boy.name}`, payout });
+    // Server-side check: the amount can never be more than what is pending right now.
+    const before = (await getPartnerEarnings([boy]))[String(boy._id)];
+    const pending = Math.max(0, Math.round(before?.pendingPayout || 0));
+
+    if (pending <= 0) throw httpError(400, 'Nothing is pending for this partner');
+    if (amt > pending) throw httpError(400, `Amount cannot be more than the pending ₹${pending}`);
+
+    const payout = await Payout.create({
+        deliveryBoy: boy._id,
+        amount: amt,
+        note,
+        paidBy: req.user._id,
+    });
+
+    // Safety net: if two payouts were submitted at the same moment, undo this one.
+    const after = (await getPartnerEarnings([boy]))[String(boy._id)];
+    if ((after?.totalPaid || 0) > (after?.totalEarned || 0)) {
+        await Payout.deleteOne({ _id: payout._id });
+        throw httpError(409, 'Pending amount changed. Refresh the page and try again.');
+    }
+
+    res.status(201).json({
+        message: `Payout of ₹${amt} recorded for ${boy.name}`,
+        payout,
+        remainingPending: pending - amt,
+    });
 });
 
 exports.deliveryBoyPayoutHistory = asyncHandler(async (req, res) => {

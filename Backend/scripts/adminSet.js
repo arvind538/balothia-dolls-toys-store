@@ -9,7 +9,7 @@ const User = require('../models/User');
     const email = String(process.env.ADMIN_EMAIL || '').trim().toLowerCase();
     const password = process.env.ADMIN_PASSWORD;
     if (!email || !password) {
-        console.error('.env mein ADMIN_EMAIL aur ADMIN_PASSWORD daalo');
+        console.error('.env mein ADMIN_EMAIL aur ADMIN_PASSWORD Add.');
         process.exit(1);
     }
 
@@ -22,10 +22,10 @@ const User = require('../models/User');
         admin.email = email;
         admin.password = password; // pre-save hook hash karega
         await admin.save();
-        console.log('Admin update ho gaya:', email);
+        console.log('The Admin has been updated:', email);
     } else {
         await User.create({ name: 'Admin', email, password, role: 'admin' });
-        console.log('Admin ban gaya:', email);
+        console.log('Became an Admin:', email);
     }
     process.exit(0);
 })().catch((e) => { console.error(e.message); process.exit(1); });

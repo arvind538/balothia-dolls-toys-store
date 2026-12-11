@@ -5,6 +5,7 @@ const { asyncHandler, httpError } = require('../middleware/error');
 const { haversineKm } = require('../utils/distance');
 const { WAREHOUSE } = require('../config/shop');
 const { BASE_PAY_PER_ORDER, FREE_KM, RATE_PER_EXTRA_KM, DAILY_BONUS_TIERS } = require('../config/delivery');
+const { getPartnerEarnings } = require('../utils/partnerEarnings');
 
 const pushHistory = (order, status, note) => {
     order.deliveryHistory.push({ status, note });
@@ -148,19 +149,83 @@ exports.changePassword = asyncHandler(async (req, res) => {
     res.json({ message: 'Password updated successfully' });
 });
 
-// Everything the earnings screen needs: totals, every delivery list, bonus tiers, salary and payout.
+// // Everything the earnings screen needs: totals, every delivery list, bonus tiers, salary and payout.
+// exports.myEarnings = asyncHandler(async (req, res) => {
+//     const startOfToday = new Date();
+//     startOfToday.setHours(0, 0, 0, 0);
+//     const startOfWeek = new Date(startOfToday);
+//     startOfWeek.setDate(startOfWeek.getDate() - startOfWeek.getDay());
+
+//     const [delivered, me, paidAgg] = await Promise.all([
+//         Order.find({ deliveryBoy: req.user._id, deliveryStatus: 'delivered' })
+//             .sort({ deliveredAt: -1 })
+//             .select('deliveryEarning deliveredAt deliveryDistanceKm shippingAddress items'),
+//         User.findById(req.user._id).select('monthlySalary'),
+//         Payout.aggregate([{ $match: { deliveryBoy: req.user._id } }, { $group: { _id: null, n: { $sum: '$amount' } } }]),
+//     ]);
+
+//     const items = delivered.map(toDeliveryItem);
+//     const todayItems = items.filter((i) => i.at && new Date(i.at) >= startOfToday);
+//     const weekItems = items.filter((i) => i.at && new Date(i.at) >= startOfWeek);
+//     const sum = (list) => list.reduce((s, i) => s + (i.earning || 0), 0);
+
+//     // Only the highest unlocked tier is paid for the day. The tiers are not added together.
+//     const todayCount = todayItems.length;
+//     const tiers = DAILY_BONUS_TIERS.map((t) => ({ ...t, achieved: todayCount >= t.orders }));
+//     const unlocked = tiers.filter((t) => t.achieved);
+//     const todayBonus = unlocked.length ? unlocked[unlocked.length - 1].bonus : 0;
+//     const nextTier = tiers.find((t) => !t.achieved);
+
+//     // Fixed salary is prorated to the days completed in the current month.
+//     const now = new Date();
+//     const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+//     const daysElapsed = now.getDate();
+//     const monthlySalary = me?.monthlySalary || 0;
+//     const salaryEarnedThisMonth = Math.round(monthlySalary * (daysElapsed / daysInMonth));
+
+//     const deliveryEarnings = sum(items);
+//     const totalPaid = paidAgg[0]?.n || 0;
+//     const totalEarned = deliveryEarnings + salaryEarnedThisMonth; // same formula as the admin's pending payout
+
+//     res.json({
+//         warehouse: WAREHOUSE,
+//         rates: { basePay: BASE_PAY_PER_ORDER, freeKm: FREE_KM, perExtraKm: RATE_PER_EXTRA_KM },
+//         today: {
+//             orders: todayCount,
+//             deliveryEarning: sum(todayItems),
+//             bonus: todayBonus,
+//             total: sum(todayItems) + todayBonus,
+//         },
+//         week: { orders: weekItems.length, earning: sum(weekItems) },
+//         allTime: { orders: items.length, earning: deliveryEarnings },
+//         monthlySalary,
+//         salaryEarnedThisMonth,
+//         daysInMonth,
+//         daysElapsed,
+//         deliveryEarnings,
+//         totalPaid,
+//         pendingPayout: Math.max(0, totalEarned - totalPaid),
+//         nextBonus: nextTier ? { ordersNeeded: nextTier.orders - todayCount, bonus: nextTier.bonus } : null,
+//         tiers,
+//         todayDeliveries: todayItems,
+//         weekDeliveries: weekItems,
+//         deliveries: items.slice(0, 50),
+//         recentDeliveries: items.slice(0, 15),
+//     });
+// });
+
+
 exports.myEarnings = asyncHandler(async (req, res) => {
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
     const startOfWeek = new Date(startOfToday);
     startOfWeek.setDate(startOfWeek.getDate() - startOfWeek.getDay());
 
-    const [delivered, me, paidAgg] = await Promise.all([
+    const [delivered, me] = await Promise.all([
         Order.find({ deliveryBoy: req.user._id, deliveryStatus: 'delivered' })
             .sort({ deliveredAt: -1 })
             .select('deliveryEarning deliveredAt deliveryDistanceKm shippingAddress items'),
         User.findById(req.user._id).select('monthlySalary'),
-        Payout.aggregate([{ $match: { deliveryBoy: req.user._id } }, { $group: { _id: null, n: { $sum: '$amount' } } }]),
     ]);
 
     const items = delivered.map(toDeliveryItem);
@@ -168,23 +233,17 @@ exports.myEarnings = asyncHandler(async (req, res) => {
     const weekItems = items.filter((i) => i.at && new Date(i.at) >= startOfWeek);
     const sum = (list) => list.reduce((s, i) => s + (i.earning || 0), 0);
 
-    // Only the highest unlocked tier is paid for the day. The tiers are not added together.
-    const todayCount = todayItems.length;
+    // Same calculation the admin page uses, so both screens always show the same numbers.
+    const e = (me && (await getPartnerEarnings([me]))[String(req.user._id)]) || {};
+    const todayCount = e.todayDeliveries || 0;
+    const todayBonus = e.todayBonus || 0;
+
     const tiers = DAILY_BONUS_TIERS.map((t) => ({ ...t, achieved: todayCount >= t.orders }));
-    const unlocked = tiers.filter((t) => t.achieved);
-    const todayBonus = unlocked.length ? unlocked[unlocked.length - 1].bonus : 0;
     const nextTier = tiers.find((t) => !t.achieved);
 
-    // Fixed salary is prorated to the days completed in the current month.
     const now = new Date();
     const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
     const daysElapsed = now.getDate();
-    const monthlySalary = me?.monthlySalary || 0;
-    const salaryEarnedThisMonth = Math.round(monthlySalary * (daysElapsed / daysInMonth));
-
-    const deliveryEarnings = sum(items);
-    const totalPaid = paidAgg[0]?.n || 0;
-    const totalEarned = deliveryEarnings + salaryEarnedThisMonth; // same formula as the admin's pending payout
 
     res.json({
         warehouse: WAREHOUSE,
@@ -196,14 +255,16 @@ exports.myEarnings = asyncHandler(async (req, res) => {
             total: sum(todayItems) + todayBonus,
         },
         week: { orders: weekItems.length, earning: sum(weekItems) },
-        allTime: { orders: items.length, earning: deliveryEarnings },
-        monthlySalary,
-        salaryEarnedThisMonth,
+        allTime: { orders: items.length, earning: sum(items) },
+        monthlySalary: e.monthlySalary || 0,
+        salaryEarnedThisMonth: e.salaryEarnedThisMonth || 0,
         daysInMonth,
         daysElapsed,
-        deliveryEarnings,
-        totalPaid,
-        pendingPayout: Math.max(0, totalEarned - totalPaid),
+        deliveryEarnings: e.deliveryEarnings || 0,
+        bonusEarned: e.bonusEarned || 0,
+        totalEarned: e.totalEarned || 0,
+        totalPaid: e.totalPaid || 0,
+        pendingPayout: e.pendingPayout || 0,
         nextBonus: nextTier ? { ordersNeeded: nextTier.orders - todayCount, bonus: nextTier.bonus } : null,
         tiers,
         todayDeliveries: todayItems,

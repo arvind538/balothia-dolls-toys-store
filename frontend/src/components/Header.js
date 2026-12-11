@@ -25,11 +25,6 @@ const AGES = [
     ['Age 12+ Years', ageHref('12+')],
 ];
 
-/* ------------------------------------------------------------------ */
-/*  NAVIGATION LINKS: the single source of truth.                      */
-/*  The desktop menu and the mobile drawer are both built from this    */
-/*  list, so to add a link you only need to add one line here.         */
-/* ------------------------------------------------------------------ */
 const NAV_ITEMS = [
     { label: 'All Categories', type: 'categories' },
     { label: 'Electronic Toys', href: '/products' },
@@ -83,7 +78,7 @@ function Logo({ onNavigate, compact = false }) {
             aria-label="Balothia Home"
             className="flex min-w-0 shrink-0 items-center py-0.5 transition-opacity hover:opacity-95"
         >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
+
             <img
                 src="/image/headerlogo/logo.png"
                 alt="Balothia – Classic Dolls & Toys"
@@ -174,25 +169,9 @@ function SearchBox({ q, setQ, onSubmit }) {
         }, typingSpeed);
 
         return () => clearTimeout(timer);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [placeholderText, isDeleting, loopNum, typingSpeed]);
 
-    // A thin blue outline is always visible (like Flipkart). There is no black line on hover or focus.
     return (
-        // <form
-        //     onSubmit={onSubmit}
-        //     className="flex w-full items-center gap-2 overflow-hidden rounded-lg border border-blue-500 bg-white px-3 shadow-[0_0_0_1px_rgba(59,130,246,0.12)] transition-all duration-200 hover:border-blue-600 focus-within:border-blue-600 focus-within:shadow-[0_0_0_3px_rgba(59,130,246,0.18)]"
-        // >
-        //     <Search size={15} className="shrink-0 text-blue-700" />
-        //     <input
-        //         value={q}
-        //         onChange={(e) => setQ(e.target.value)}
-        //         placeholder={placeholderText || 'Search...'}
-        //         aria-label="Search products"
-        //         className="w-full min-w-0 bg-transparent py-2 text-sm text-slate-800 outline-none ring-0 placeholder:text-slate-400 focus:outline-none focus:ring-0"
-        //     />
-        //     <button type="submit" className="hidden">Search</button>
-        // </form>
         <form
             onSubmit={onSubmit}
             className="flex w-full items-center gap-2.5 overflow-hidden rounded-lg border-[2px] border-[#2874f0] bg-white px-3.5 shadow-[0_1px_3px_rgba(40,116,240,0.14)] transition-all duration-200 hover:border-[#1a5fd4] focus-within:border-[#1a5fd4] focus-within:shadow-[0_0_0_3px_rgba(40,116,240,0.2)]"

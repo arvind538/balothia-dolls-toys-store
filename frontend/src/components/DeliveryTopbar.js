@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
     Bike,
@@ -9,11 +8,12 @@ import {
     Bell,
     PackageCheck,
     CheckCheck,
+    Menu,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 
-export default function DeliveryTopbar() {
+export default function DeliveryTopbar({ onOpenMenu }) {
     const { user, logout } = useAuth();
     const router = useRouter();
     const pathname = usePathname();
@@ -22,10 +22,8 @@ export default function DeliveryTopbar() {
     const [notifications, setNotifications] = useState([]);
     const [unreadCount, setUnreadCount] = useState(0);
     const [notifOpen, setNotifOpen] = useState(false);
-    // const [refreshing, setRefreshing] = useState(false);
 
     const load = useCallback(async () => {
-
         try {
             const d = await api('/delivery/summary');
             const nextPending = Number(d?.pending || 0);
@@ -50,8 +48,6 @@ export default function DeliveryTopbar() {
             }
         } catch {
             // Keep existing count if background poll fails
-        } finally {
-
         }
     }, []);
 
@@ -72,12 +68,11 @@ export default function DeliveryTopbar() {
 
         if (pathname === '/delivery') {
             load();
-
             window.scrollTo({ top: 0, behavior: 'smooth' });
             return;
         }
 
-        window.location.assign('/delivery');
+        router.push('/delivery');
     };
 
     const handleToggleNotifications = () => {
@@ -95,58 +90,72 @@ export default function DeliveryTopbar() {
         try {
             await logout?.();
         } finally {
-            window.location.assign('/login');
+            router.replace('/login');
         }
-    };
-
-    const navItemClass = (href) => {
-        const active = pathname === href || pathname?.startsWith(`${href}/`);
-        return `inline-flex h-9 items-center gap-1.5 rounded-xl px-2.5 sm:px-3 py-2 text-xs font-semibold transition-all duration-150 active:scale-95 ${active
-            ? 'bg-blue-50 text-blue-700 ring-1 ring-blue-200'
-            : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-            }`;
     };
 
     return (
         <header className="sticky top-0 z-30 w-full border-b border-slate-200/90 bg-white/95 backdrop-blur-xs">
-            <div className="flex w-full items-center justify-between gap-2 px-3 py-2.5 sm:px-6">
-                {/* Brand / Delivery Home */}
-                <a
-                    href="/delivery"
-                    onClick={handleBrandClick}
-                    title="Go to Balothia Delivery Home"
-                    className="group flex min-w-0 items-center gap-2.5 rounded-xl py-1 pr-2 text-left transition hover:opacity-95"
-                >
-                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-blue-600 text-white shadow-2xs transition-transform duration-150 group-hover:scale-105">
-                        <Bike size={19} />
-                    </span>
-                    <div className="min-w-0">
-                        <p className="truncate text-sm font-extrabold tracking-tight text-slate-900 group-hover:text-blue-700 sm:text-base">
-                            Balothia Delivery
+            <div className="flex h-16 w-full items-center justify-between gap-2 px-3 sm:px-6">
+                {/* LEFT SECTION */}
+                <div className="flex min-w-0 items-center gap-2.5">
+                    {/* Mobile/Tablet Hamburger Button */}
+                    <button
+                        type="button"
+                        onClick={onOpenMenu}
+                        aria-label="Open menu"
+                        aria-controls="delivery-drawer"
+                        className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 transition-colors hover:bg-slate-100 active:scale-95 lg:hidden"
+                    >
+                        <Menu size={18} />
+                    </button>
+
+                    {/* Mobile/Tablet Brand Logo (Hidden on desktop since sidebar already shows it) */}
+                    <a
+                        href="/delivery"
+                        onClick={handleBrandClick}
+                        title="Go to Balothia Delivery Home"
+                        className="group flex min-w-0 items-center gap-2.5 rounded-xl py-1 pr-2 text-left transition hover:opacity-95 lg:hidden"
+                    >
+                        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-blue-600 text-white shadow-2xs transition-transform duration-150 group-hover:scale-105">
+                            <Bike size={18} />
+                        </span>
+                        <div className="min-w-0">
+                            <p className="truncate text-sm font-black tracking-tight text-slate-900 group-hover:text-blue-700">
+                                BALOTHIA
+                            </p>
+                            <p className="truncate text-[11px] font-medium text-slate-500">
+                                {user?.name || 'Delivery Partner'}
+                            </p>
+                        </div>
+                    </a>
+
+                    {/* Desktop Greeting / Context Header */}
+                    <div className="hidden min-w-0 lg:block">
+                        <p className="truncate text-sm font-bold text-slate-900">
+                            Welcome back, {user?.name || 'Delivery Partner'}
                         </p>
-                        <p className="truncate text-xs font-medium text-slate-500">
-                            {user?.name || 'Delivery Partner'}
+                        <p className="truncate text-xs text-slate-500">
+                            Manage your deliveries, routes, and payouts
                         </p>
                     </div>
-                </a>
+                </div>
 
-                {/* Actions & Navigation */}
+                {/* RIGHT SECTION: Pending Badge, Notifications & Logout */}
                 <nav
-                    aria-label="Delivery navigation"
-                    className="flex shrink-0 items-center gap-1 sm:gap-2"
+                    aria-label="Delivery actions"
+                    className="flex shrink-0 items-center gap-1.5 sm:gap-2"
                 >
                     {pending > 0 && (
                         <a
                             href="/delivery"
                             onClick={handleBrandClick}
                             title={`${pending} pending deliveries`}
-                            className="mr-0.5 inline-flex items-center rounded-full bg-orange-500 px-2.5 py-1 text-xs font-bold text-white shadow-2xs transition hover:bg-orange-600 active:scale-95"
+                            className="inline-flex items-center rounded-full bg-orange-500 px-2.5 py-1 text-xs font-bold text-white shadow-2xs transition hover:bg-orange-600 active:scale-95"
                         >
                             {pending} new
                         </a>
                     )}
-
-
 
                     {/* Notification Bell + Dropdown */}
                     <div className="relative">
@@ -156,14 +165,14 @@ export default function DeliveryTopbar() {
                             aria-label="Notifications"
                             aria-expanded={notifOpen}
                             title="Notifications"
-                            className={`relative inline-flex h-9 w-9 items-center justify-center rounded-xl transition active:scale-95 ${notifOpen
-                                ? 'bg-blue-50 text-blue-700 ring-1 ring-blue-200'
-                                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                            className={`relative inline-flex h-9 w-9 items-center justify-center rounded-xl border transition active:scale-95 ${notifOpen
+                                ? 'border-blue-200 bg-blue-50 text-blue-700'
+                                : 'border-slate-200/80 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                                 }`}
                         >
                             <Bell size={17} />
                             {unreadCount > 0 && (
-                                <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-extrabold text-white">
+                                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-extrabold text-white">
                                     {unreadCount > 9 ? '9+' : unreadCount}
                                 </span>
                             )}
@@ -175,7 +184,7 @@ export default function DeliveryTopbar() {
                                     className="fixed inset-0 z-40"
                                     onClick={() => setNotifOpen(false)}
                                 />
-                                <div className="fixed inset-x-3 top-16 z-50 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xl sm:absolute sm:inset-x-auto sm:top-11 sm:right-0 sm:w-80">
+                                <div className="fixed inset-x-3 top-16 z-50 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-80">
                                     <div className="mb-2.5 flex items-center justify-between border-b border-slate-100 pb-2">
                                         <span className="text-xs font-extrabold text-slate-900">
                                             Notifications
@@ -239,19 +248,15 @@ export default function DeliveryTopbar() {
                         )}
                     </div>
 
-
-
-
-
                     {/* Logout Button */}
                     <button
                         type="button"
                         onClick={handleLogout}
                         aria-label="Logout"
                         title="Logout"
-                        className="inline-flex h-9 items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-50 hover:text-red-700 active:scale-95 sm:px-3"
+                        className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-red-100 bg-red-50/50 px-2.5 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-100/70 hover:text-red-700 active:scale-95 sm:px-3"
                     >
-                        <LogOut size={17} />
+                        <LogOut size={16} />
                         <span className="hidden sm:inline">Logout</span>
                     </button>
                 </nav>

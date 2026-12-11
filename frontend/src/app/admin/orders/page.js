@@ -17,15 +17,17 @@ import {
     Package,
     MapPin,
     CreditCard,
-    Truck,
     Wallet,
     Clock,
     Mail,
+    Bike,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api, inr } from '@/lib/api';
 import { cld } from '@/lib/img';
+import { toPoint, haversineKm, fmtKm, fmtMin } from '@/lib/geo';
 import { dateTime, shortId, STATUS_FLOW, STATUS_PILL } from '@/lib/format';
+import DeliveryAssign from '@/components/admin/DeliveryAssign';
 
 const QUICK_TABS = [
     { key: '', label: 'All', dot: 'bg-slate-400' },
@@ -60,6 +62,16 @@ const DISPLAY_STATUS = {
     'Pending Payment': 'Pending Payment',
 };
 
+const VEHICLE = {
+    cycle: { label: 'Cycle', icon: '🚲' },
+    motorcycle: { label: 'Motorcycle', icon: '🛵' },
+    car: { label: 'Car', icon: '🚗' },
+};
+
+const ACTIVE = ['assigned', 'accepted', 'picked_up', 'out_for_delivery'];
+const SHOP_LEG = ['assigned', 'accepted'];
+const RIDER_FRESH_MS = 90000;
+
 const AVATAR_GRADIENTS = [
     'from-[#0b2a5b] to-blue-600',
     'from-blue-600 to-cyan-500',
@@ -83,9 +95,7 @@ const fallbackImg = (e) => {
 
 // Payment state shown on every card: paid, due, awaiting online payment or cancelled.
 const paymentState = (o) => {
-    if (o.status === 'Cancelled') {
-        return { label: 'Cancelled', cls: 'bg-rose-50 text-rose-700 ring-rose-200' };
-    }
+    if (o.status === 'Cancelled') return { label: 'Cancelled', cls: 'bg-rose-50 text-rose-700 ring-rose-200' };
     if (o.status === 'Pending Payment') {
         return { label: 'Awaiting online payment', cls: 'bg-slate-100 text-slate-600 ring-slate-200' };
     }
@@ -107,14 +117,32 @@ const billOf = (o) => {
     const itemTotal = items.reduce((s, i) => s + (i.price || 0) * (i.qty || 1), 0);
     const delivery = o.shippingPrice || 0;
     const discount =
-        typeof o.discount === 'number'
-            ? o.discount
-            : Math.max(0, itemTotal + delivery - (o.totalPrice || itemTotal));
+        typeof o.discount === 'number' ? o.discount : Math.max(0, itemTotal + delivery - (o.totalPrice || itemTotal));
     const total = o.totalPrice ?? Math.max(0, itemTotal - discount + delivery);
     return { itemTotal, delivery, discount, total };
 };
 
-function OrderCard({ o, onStatusChange, busyId }) {
+// Rider info for the list card. Uses only data already on the order, so the list makes no Google calls.
+// The live distance is a straight-line estimate, which is enough for a list badge.
+function deliveryInfo(o, warehouse) {
+    const boy = o.deliveryBoy && typeof o.deliveryBoy === 'object' ? o.deliveryBoy : null;
+    const vehicle = VEHICLE[boy?.vehicleType] || VEHICLE.motorcycle;
+    const isActive = ACTIVE.includes(o.deliveryStatus);
+    const rider = isActive ? toPoint(boy?.location) : null;
+    const updatedAt = boy?.location?.updatedAt ? new Date(boy.location.updatedAt).getTime() : 0;
+    const fresh = Boolean(rider) && Date.now() - updatedAt < RIDER_FRESH_MS;
+
+    const leg = SHOP_LEG.includes(o.deliveryStatus) ? 'shop' : 'customer';
+    const target = leg === 'shop' ? toPoint(warehouse) : toPoint(o.shippingAddress);
+    const liveKm = fresh && target ? haversineKm(rider, target) : null;
+
+    const tripKm = o.routeInfo?.distanceM ? o.routeInfo.distanceM / 1000 : null;
+    const tripMin = o.routeInfo?.durationS ? Math.max(1, Math.round(o.routeInfo.durationS / 60)) : null;
+
+    return { boy, vehicle, fresh, leg, liveKm, tripKm, tripMin };
+}
+
+function OrderCard({ o, onStatusChange, busyId, warehouse, onRefresh }) {
     const [open, setOpen] = useState(false);
 
     const locked = ['Cancelled', 'Delivered', 'Pending Payment'].includes(o.status);
@@ -127,6 +155,8 @@ function OrderCard({ o, onStatusChange, busyId }) {
     const extraCount = Math.max(0, items.length - 4);
     const bill = billOf(o);
     const pay = paymentState(o);
+    const delivery = deliveryInfo(o, warehouse);
+    const showDelivery = !['Cancelled', 'Pending Payment'].includes(o.status);
 
     const addr = o.shippingAddress || o.address || {};
     const addressLine = [addr.address || addr.line1, addr.landmark, addr.city, addr.state, addr.pincode || addr.postalCode]
@@ -143,7 +173,7 @@ function OrderCard({ o, onStatusChange, busyId }) {
             <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-1 ${ACCENT[o.status] || 'bg-slate-300'}`} />
 
             <div className="p-4 pl-5 sm:p-5 sm:pl-6">
-                {/* Header: customer, status and total */}
+                {/* Header */}
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div className="flex min-w-0 items-start gap-3">
                         <span
@@ -162,9 +192,7 @@ function OrderCard({ o, onStatusChange, busyId }) {
                                         {customerName}
                                     </Link>
                                 ) : (
-                                    <span className="truncate text-sm font-extrabold text-slate-900 sm:text-base">
-                                        {customerName}
-                                    </span>
+                                    <span className="truncate text-sm font-extrabold text-slate-900 sm:text-base">{customerName}</span>
                                 )}
                                 <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-bold text-slate-500">
                                     #{shortCode}
@@ -176,7 +204,7 @@ function OrderCard({ o, onStatusChange, busyId }) {
                                 </span>
                             </div>
 
-                            <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
+                            <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs text-slate-500">
                                 {o.user?.email && (
                                     <span className="inline-flex max-w-full items-center gap-1 truncate">
                                         <Mail size={11} className="shrink-0 text-slate-400" />
@@ -187,10 +215,37 @@ function OrderCard({ o, onStatusChange, busyId }) {
                                     <Clock size={11} className="shrink-0 text-slate-400" />
                                     {dateTime(o.createdAt)}
                                 </span>
-                                {o.deliveryBoy?.name && (
-                                    <span className="inline-flex items-center gap-1 rounded-md bg-slate-50 px-2 py-0.5 font-semibold text-slate-600 ring-1 ring-slate-200">
-                                        <Truck size={11} className="text-slate-400" />
-                                        {o.deliveryBoy.name}
+
+                                {delivery.boy ? (
+                                    <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-50 px-2 py-0.5 font-semibold text-slate-700 ring-1 ring-slate-200">
+                                        <span aria-hidden="true">{delivery.vehicle.icon}</span>
+                                        {delivery.boy.name}
+                                    </span>
+                                ) : (
+                                    showDelivery && (
+                                        <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 font-semibold text-amber-700 ring-1 ring-amber-200">
+                                            <Bike size={11} /> Not assigned
+                                        </span>
+                                    )
+                                )}
+
+                                {delivery.boy && delivery.liveKm != null && (
+                                    <span
+                                        title="Straight-line distance from the rider's last GPS point"
+                                        className="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 px-2 py-0.5 font-bold text-emerald-700 ring-1 ring-emerald-200"
+                                    >
+                                        <span className="relative flex h-2 w-2">
+                                            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                                            <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+                                        </span>
+                                        ~{fmtKm(delivery.liveKm)} {delivery.leg === 'shop' ? 'to shop' : 'to customer'}
+                                    </span>
+                                )}
+
+                                {delivery.tripKm != null && (
+                                    <span className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-2 py-0.5 font-semibold text-blue-700 ring-1 ring-blue-100">
+                                        Trip {fmtKm(delivery.tripKm)}
+                                        {delivery.tripMin ? ` · ${fmtMin(delivery.tripMin)}` : ''}
                                     </span>
                                 )}
                             </div>
@@ -198,12 +253,8 @@ function OrderCard({ o, onStatusChange, busyId }) {
                     </div>
 
                     <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-3 sm:block sm:shrink-0 sm:border-0 sm:pt-0 sm:text-right">
-                        <span className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold ring-1 ${pay.cls}`}>
-                            {pay.label}
-                        </span>
-                        <p className="text-xl font-extrabold tracking-tight text-slate-900 tabular-nums sm:mt-1.5 sm:text-2xl">
-                            {inr(bill.total)}
-                        </p>
+                        <span className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold ring-1 ${pay.cls}`}>{pay.label}</span>
+                        <p className="text-xl font-extrabold tracking-tight text-slate-900 tabular-nums sm:mt-1.5 sm:text-2xl">{inr(bill.total)}</p>
                     </div>
                 </div>
 
@@ -250,9 +301,7 @@ function OrderCard({ o, onStatusChange, busyId }) {
                                     type="button"
                                     disabled={isBusy}
                                     onClick={() => onStatusChange(o._id, nextStatus)}
-                                    className={`inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-xs font-bold text-white shadow-md transition hover:shadow-lg active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm ${isConfirm
-                                        ? 'bg-gradient-to-r from-emerald-600 to-teal-500'
-                                        : 'bg-gradient-to-r from-[#0b2a5b] to-blue-700'
+                                    className={`inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-xs font-bold text-white shadow-md transition hover:shadow-lg active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm ${isConfirm ? 'bg-gradient-to-r from-emerald-600 to-teal-500' : 'bg-gradient-to-r from-[#0b2a5b] to-blue-700'
                                         }`}
                                 >
                                     {isBusy ? <RefreshCw size={15} className="animate-spin" /> : <CheckCircle2 size={15} />}
@@ -287,7 +336,7 @@ function OrderCard({ o, onStatusChange, busyId }) {
                             aria-expanded={open}
                             className="inline-flex items-center gap-1 text-xs font-bold text-orange-600 transition hover:text-orange-700 sm:text-sm"
                         >
-                            <span>{open ? 'Hide details' : 'View details'}</span>
+                            <span>{open ? 'Hide details' : delivery.boy && delivery.fresh ? 'Live map' : 'View details'}</span>
                             <ChevronDown size={15} className={`transition-transform duration-300 ${open ? 'rotate-180' : ''}`} />
                         </button>
 
@@ -302,11 +351,8 @@ function OrderCard({ o, onStatusChange, busyId }) {
                 </div>
             </div>
 
-            {/* Expandable details (smooth height animation) */}
-            <div
-                className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
-                    }`}
-            >
+            {/* Expandable details */}
+            <div className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
                 <div className="min-h-0 overflow-hidden">
                     <div className="grid gap-5 border-t border-slate-200/80 bg-slate-50/60 p-4 sm:p-5 lg:grid-cols-12">
                         <div className="space-y-4 lg:col-span-7">
@@ -317,10 +363,7 @@ function OrderCard({ o, onStatusChange, busyId }) {
                                 </div>
                                 <div className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200/80 bg-white">
                                     {items.map((i, k) => (
-                                        <div
-                                            key={i.product || i._id || k}
-                                            className="flex items-center justify-between gap-3 p-3 transition-colors duration-200 hover:bg-slate-50"
-                                        >
+                                        <div key={i.product || i._id || k} className="flex items-center justify-between gap-3 p-3 transition-colors duration-200 hover:bg-slate-50">
                                             <div className="flex min-w-0 items-center gap-3">
                                                 <img
                                                     src={cld(i.image, 140)}
@@ -367,9 +410,7 @@ function OrderCard({ o, onStatusChange, busyId }) {
                                 </div>
                                 <div className="flex items-center justify-between rounded-lg bg-slate-50 px-2.5 py-2 text-xs font-bold">
                                     <span className="text-slate-500">{o.isPaid ? 'Amount collected' : 'Amount due'}</span>
-                                    <span className={o.isPaid ? 'text-emerald-700 tabular-nums' : 'text-amber-700 tabular-nums'}>
-                                        {inr(bill.total)}
-                                    </span>
+                                    <span className={o.isPaid ? 'text-emerald-700 tabular-nums' : 'text-amber-700 tabular-nums'}>{inr(bill.total)}</span>
                                 </div>
                             </div>
                         </div>
@@ -387,9 +428,7 @@ function OrderCard({ o, onStatusChange, busyId }) {
                                             {addr.addressType || 'Home'}
                                         </span>
                                     </div>
-                                    {addr.phone && (
-                                        <p className="mt-1 font-medium text-slate-700">+91 {String(addr.phone).replace(/^\+91\s*/, '')}</p>
-                                    )}
+                                    {addr.phone && <p className="mt-1 font-medium text-slate-700">+91 {String(addr.phone).replace(/^\+91\s*/, '')}</p>}
                                     {addressLine && <p className="mt-1 leading-relaxed text-slate-500">{addressLine}</p>}
                                 </div>
                             </div>
@@ -413,6 +452,13 @@ function OrderCard({ o, onStatusChange, busyId }) {
                             </div>
                         </div>
                     </div>
+
+                    {/* Delivery card: mounted only while open, so the socket and map run only for this order */}
+                    {open && showDelivery && (
+                        <div className="border-t border-slate-200/80 bg-white p-4 sm:p-5">
+                            <DeliveryAssign order={o} warehouse={warehouse} onAssigned={onRefresh} />
+                        </div>
+                    )}
                 </div>
             </div>
         </article>
@@ -490,16 +536,19 @@ function Orders() {
         load().finally(() => setLoading(false));
     }, [load]);
 
+    // Live refresh from the dashboard activity event, and a light poll so rider updates show up.
     useEffect(() => {
         const on = () => load();
         window.addEventListener('bt:admin-activity', on);
-        return () => window.removeEventListener('bt:admin-activity', on);
+        const t = setInterval(load, 30000);
+        return () => {
+            window.removeEventListener('bt:admin-activity', on);
+            clearInterval(t);
+        };
     }, [load]);
 
     const changeStatus = async (id, s) => {
-        if (s === 'Cancelled' && !window.confirm('Cancel this order? Stock will be restored automatically.')) {
-            return;
-        }
+        if (s === 'Cancelled' && !window.confirm('Cancel this order? Stock will be restored automatically.')) return;
         setBusyId(id);
         try {
             await api(`/admin/orders/${id}/status`, { method: 'PATCH', body: { status: s } });
@@ -515,24 +564,22 @@ function Orders() {
     const items = data?.items || [];
     const pages = data?.pages || 1;
     const statusCounts = data?.statusCounts || {};
+    const warehouse = data?.warehouse || null;
 
     const tabCounts = useMemo(() => {
         if (!data) return {};
-        const fromItems = (s) => items.filter((o) => o.status === s).length;
         return {
             '': data.total ?? items.length,
-            Placed: statusCounts.Placed ?? fromItems('Placed'),
-            Processing: statusCounts.Processing ?? fromItems('Processing'),
-            Shipped: statusCounts.Shipped ?? fromItems('Shipped'),
-            Delivered: statusCounts.Delivered ?? fromItems('Delivered'),
-            Cancelled: statusCounts.Cancelled ?? fromItems('Cancelled'),
+            Placed: statusCounts.Placed ?? 0,
+            Processing: statusCounts.Processing ?? 0,
+            Shipped: statusCounts.Shipped ?? 0,
+            Delivered: statusCounts.Delivered ?? 0,
+            Cancelled: statusCounts.Cancelled ?? 0,
         };
-    }, [data, items, statusCounts]);
+    }, [data, items.length, statusCounts]);
 
     const awaitingAction = (statusCounts.Placed || 0) + (statusCounts.Processing || 0);
-    const pageValue = items
-        .filter((o) => o.status !== 'Cancelled')
-        .reduce((s, o) => s + (o.totalPrice || 0), 0);
+    const pageValue = items.filter((o) => o.status !== 'Cancelled').reduce((s, o) => s + (o.totalPrice || 0), 0);
 
     const chips = [];
     if (date) {
@@ -565,7 +612,7 @@ function Orders() {
 
     return (
         <div className="min-w-0 space-y-5">
-            {/* Hero header with summary */}
+            {/* Hero header */}
             <section className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0b2a5b] via-blue-800 to-indigo-700 p-5 text-white shadow-lg sm:p-6">
                 <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/10 blur-2xl" />
                 <div aria-hidden="true" className="pointer-events-none absolute -bottom-20 left-1/3 h-48 w-48 rounded-full bg-cyan-300/10 blur-2xl" />
@@ -591,7 +638,7 @@ function Orders() {
                 </div>
             </section>
 
-            {/* Toolbar: status tabs, search and delivery partner filter */}
+            {/* Toolbar */}
             <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-sm sm:p-3.5">
                 <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5">
                     {QUICK_TABS.map((tab) => {
@@ -650,7 +697,7 @@ function Orders() {
                         <option value="">All delivery partners</option>
                         {deliveryBoys.map((b) => (
                             <option key={b._id} value={b._id}>
-                                {b.name}
+                                {VEHICLE[b.vehicleType]?.icon || '🛵'} {b.name}
                             </option>
                         ))}
                     </select>
@@ -667,7 +714,7 @@ function Orders() {
                 </div>
             </div>
 
-            {/* Active filter chips and result summary */}
+            {/* Filter chips and result count */}
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                     {chips.map(([k, v, remove]) => (
@@ -694,8 +741,7 @@ function Orders() {
 
             {/* Orders list */}
             <div className={`space-y-3.5 transition-opacity duration-300 ${loading && data ? 'opacity-60' : 'opacity-100'}`}>
-                {!data &&
-                    [1, 2, 3].map((i) => <div key={i} className="h-48 animate-pulse rounded-2xl bg-slate-200/70" />)}
+                {!data && [1, 2, 3].map((i) => <div key={i} className="h-48 animate-pulse rounded-2xl bg-slate-200/70" />)}
 
                 {data && items.length === 0 && (
                     <div className="grid place-items-center rounded-2xl border border-dashed border-slate-300 bg-white px-4 py-16 text-center">
@@ -722,7 +768,14 @@ function Orders() {
                 )}
 
                 {items.map((o) => (
-                    <OrderCard key={o._id} o={o} onStatusChange={changeStatus} busyId={busyId} />
+                    <OrderCard
+                        key={o._id}
+                        o={o}
+                        onStatusChange={changeStatus}
+                        busyId={busyId}
+                        warehouse={warehouse}
+                        onRefresh={load}
+                    />
                 ))}
             </div>
 

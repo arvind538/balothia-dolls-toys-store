@@ -8,6 +8,6 @@ module.exports = {
     WAREHOUSE: {
         lat: num(process.env.SHOP_LAT, 26.9124),
         lng: num(process.env.SHOP_LNG, 75.7873),
-        label: process.env.SHOP_NAME || 'Balothia Refrigeration',
+        label: process.env.SHOP_NAME || 'Balothia Toys & Dolls.',
     },
 };

@@ -14,6 +14,7 @@ const userSchema = new mongoose.Schema(
         // Only meaningful for delivery partner accounts.
         isAvailable: { type: Boolean, default: true }, // whether the delivery partner can currently receive new orders
         vehicleNumber: { type: String, default: '' },
+        vehicleType: { type: String, enum: ['cycle', 'motorcycle', 'car'], default: 'motorcycle' },
 
         monthlySalary: { type: Number, default: 0 }, // fixed monthly pay, if the admin gives one (0 = no fixed salary, per-delivery pay only)
 

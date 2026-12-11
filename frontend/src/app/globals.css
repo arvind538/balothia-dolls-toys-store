@@ -105,3 +105,27 @@
 .anim-pop {
   animation: pop-in 0.25s ease-out;
 }
+
+
+/* Keep Leaflet layers inside their own map box, so they never paint over the header or nearby cards */
+.leaflet-container {
+  isolation: isolate;
+  contain: layout paint;
+  overflow: hidden;
+}
+
+/* Map controls (zoom, attribution) stay above tiles but inside the map */
+.leaflet-control-container {
+  position: relative;
+  z-index: 500;
+}
+
+/* Hides scrollbars on the focus-button row without hiding the content */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

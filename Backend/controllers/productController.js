@@ -105,30 +105,3 @@ exports.deleteProduct = asyncHandler(async (req, res) => {
     }
     res.json({ message: 'Product deleted' });
 });
-
-// exports.updateProduct = asyncHandler(async (req, res) => {
-//     const p = await Product.findById(req.params.id);
-//     if (!p) throw httpError(404, 'Product not found');
-
-//     const oldStock = p.stock;
-//     const oldImages = [...p.images];
-
-//     Object.assign(p, pick(req.body));
-//     await p.save();
-
-//     if (p.stock !== oldStock) {
-//         await logStock(p._id, p.stock - oldStock, p.stock > oldStock ? 'restock' : 'adjust', req.user._id);
-//     }
-
-//     // jo images form se hata di, wo Cloudinary se bhi delete
-//     const removed = oldImages.filter((u) => !p.images.includes(u));
-//     if (removed.length) deleteImages(removed).catch(() => { });
-
-//     res.json(p);
-// });
-
-// exports.deleteProduct = asyncHandler(async (req, res) => {
-//     const p = await Product.findByIdAndDelete(req.params.id);
-//     if (p?.images?.length) deleteImages(p.images).catch(() => { });
-//     res.json({ message: 'Deleted' });
-// });
